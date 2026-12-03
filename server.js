@@ -11,6 +11,14 @@ app.get('/api/status', (req, res) => {
   res.json({ ok: true, app: 'DivulgaAI', fase: 3 });
 });
 
+app.get('/api/env', (req, res) => {
+  var nomes = Object.keys(process.env).filter(function(k){ return /gemini/i.test(k); });
+  res.json({
+    chaveNoServidor: !!process.env.GEMINI_API_KEY,
+    nomesParecidos: nomes
+  });
+});
+
 app.post('/api/ia', async (req, res) => {
   try {
     const produto = req.body.produto;
