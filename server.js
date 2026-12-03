@@ -7,16 +7,20 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-app.get('/api/sys', (req, res) => {
-  res.json({ ok: true, app: 'DivulgaAI' });
-});
+function limparChave(bruta) {
+  const t = (bruta || '').trim();
+  const achada = t.match(/AIza[A-Za-z0-9_-]{35}/);
+  return achada ? achada[0] : t;
+}
 
 app.get('/api/env', (req, res) => {
-  const chave = process.env.GEMINI_API_KEY || '';
+  const bruta = process.env.GEMINI_API_KEY || '';
+  const limpa = limparChave(bruta);
   res.json({
-    chaveNoServidor: !!process.env.GEMINI_API_KEY,
-    comecaComAIza: chave.startsWith('AIza'),
-    tamanhoDaChave: chave.length
+    chaveNoServidor: !!bruta,
+    comecaComAIza: limpa.startsWith('AIza'),
+    tamanhoDaChave: limpa.length,
+    tinhaSujeira: limpa !== bruta
   });
 });
 
@@ -29,8 +33,8 @@ app.post('/api/ia', async (req, res) => {
     if (!produto || !link) {
       return res.json({ ok: false, text: 'Preencha produto e link!' });
     }
-    const chave = (process.env.GEMINI_API_KEY || '').trim();
-    if (!chave) {
+    const chave = limparChave(process.env.GEMINI_API_KEY || '');
+    if (!chave.startsWith('AIza')) {
       return res.json({ ok: false, text: 'Chave ausente no Render!' });
     }
     const pedido = 'Escreva uma mensagem curta e animada de divulgação de afiliado em português brasileiro, com emojis, máximo 4 linhas. Produto: ' + produto + '. Preço: ' + (preco || 'não informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha própria: ' + link;
@@ -62,4 +66,4 @@ app.post('/api/ia', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log('DivulgaAI no ar!'));
+app.listen(PORT, () => console.log('DivulgaAI com aspirador no ar!'));
