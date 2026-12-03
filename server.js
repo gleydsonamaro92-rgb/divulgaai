@@ -32,10 +32,10 @@ app.post('/api/ia', async (req, res) => {
     if (!chave) {
       return res.json({ ok: false, text: 'Chave GEMINI_API_KEY ausente no Render!' });
     }
-
     const pedido = 'Escreva uma mensagem curta e animada de divulgação de afiliado em português brasileiro, com emojis, máximo 4 linhas. Produto: ' + produto + '. Preço: ' + (preco || 'não informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com este link em uma linha própria: ' + link;
 
-    const modelos = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+    const modelos = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    var ultimoErro = '';
     for (var i = 0; i < modelos.length; i++) {
       try {
         var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelos[i] + ':generateContent', {
@@ -48,14 +48,15 @@ app.post('/api/ia', async (req, res) => {
         if (texto) {
           return res.json({ ok: true, text: texto });
         }
-      } catch (e) {}
+        if (d.error && d.error.message) {
+          ultimoErro = d.error.message;
+        }
+      } catch (e) {
+        ultimoErro = e.message;
+      }
     }
-    res.json({ ok: false, text: 'Não consegui falar com a IA. Confira a chave GEMINI_API_KEY no Render!' });
+    res.json({ ok: false, text: 'Motivo real do erro: ' + ultimoErro });
   } catch (e) {
     res.json({ ok: false, text: 'Erro: ' + e.message });
   }
-});
-
-app.listen(PORT, () => {
-  console.log('DivulgaAI rodando!');
 });
