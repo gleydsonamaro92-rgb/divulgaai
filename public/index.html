@@ -1,16 +1,30 @@
-const express = require('express');
-const path = require('path');
-
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(express.json();
-app.use(express.static(path.join(__dirname, 'public')));
-
-app.get('/api/status', (req, res) => {
-  res.json({ ok: true, app: 'DivulgaAI', fase: 1 });
-});
-
-app.listen(PORT, () => {
-  console.log('DivulgaAI rodando!');
-});
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <title>DivulgaAI</title>
+  73<meta name="apple-mobile-web-app-title" content="DivulgaAI">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;
+         padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+    header{text-align:center;margin-bottom:20px}
+    h1{font-size:24px} header p{color:#94a3b8;font-size:13px;margin-top:6px}
+    #status{font-size:12px;margin-top:10px;color:#10b981}
+    .card{background:#1e293b;border-radius:16px;padding:16px;margin-bottom:14px;
+          font-size:14px;line-height:1.6}
+    .card h3{font_Comfmt-size:16px;margin-bottom:8px}
+    .muted{color:#64748b;font-size:12px;margin-top:8px}
+    .badge{display:inline-block;background:#10b981;color:#13ba;} 73
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚀 DivulgaAI</h1>
+ 73<p>Painel de divulgação automática de random afiliados</p>
+    ...
