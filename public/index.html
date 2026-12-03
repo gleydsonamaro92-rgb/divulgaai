@@ -1,2 +1,58 @@
-<h1>🚀 Divulgaai</h1>
-<p>teste</p>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <title>DivulgaAI</title>
+  <style>
+    body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;
+         padding:20px 16px calc(20px + env(safe-area-inset-bottom));text-align:center}
+    h1{font-size:24px} p{color:#94a3b8;font-size:13px;margin-top:6px}
+    #status{font-size:12px;margin-top:10px;color:#10b981}
+    .card{background:#1e293b;border-radius:16px;padding:16px;margin:14px 0;
+          font-size:14px;line-height:1.6;text-align:left}
+    .card h3{font-size:16px;margin-bottom:8px;text-align:left}
+    .muted{color:#64748b;font-size:12px;margin-top:8px}
+    .badge{display:inline-block;background:#10b981;color:#052e16;font-size:11px;
+           font-weight:700;border-radius:20px;padding:2px 10px}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚀 DivulgaAI</h1>
+    <p>Painel de divulgação automática de afiliados</p>
+    <div id="status">verificando backend...</div>
+  </header>
+
+  <div class="card">
+    <h3>🔥 Produtos em alta</h3>
+    <p>Aqui aparecerão os mais vendidos do Mercado Livre, Shopee, Magalu e TikTok Shop — já com seus links de afiliado.</p>
+    <p class="muted">Chega na Fase 2 🔜</p>
+  </div>
+
+  <div class="card">
+    <h3>📣 Divulgações</h3>
+    <p>🤖 Telegram: automático a cada 4h<br>
+       🎬 YouTube: 3 Shorts/dia<br>
+       📱 1 clique: Instagram, TikTok, WhatsApp</p>
+    <p class="muted">Chega nas Fases 4 a 6 🔜</p>
+  </div>
+
+  <div class="card">
+    <h3>⚙️ Configurações</h3>
+    <p>Nichos: <span class="badge">TODOS</span></p>
+    <p class="muted">Suas chaves entram aqui nas próximas fases</p>
+  </div>
+
+  <script>
+    fetch('/api/status')
+      .then(r => r.json())
+      .then(d => document.getElementById('status').textContent =
+        '✅ Backend conectado — Fase ' + d.fase)
+      .catch(() => document.getElementById('status').textContent = '❌ Backend offline');
+  </script>
+</body>
+</html>
