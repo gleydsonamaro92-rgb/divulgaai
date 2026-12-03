@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DivulgaAI — Central de Divulgação</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;padding:20px 16px}
+h1{font-size:20px;text-align:center}
+select,input{width:100%;padding:12px;border-radius:10px;border:none;font-size:14px;margin-top:8px;box-sizing:border-box}
+button{width:100%;padding:14px;margin-top:10px;border:none;border-radius:12px;background:#10b981;color:#052e16;font-weight:700;font-size:15px}
+.azul{background:#3b82f6;color:#fff}
+textarea{width:100%;padding:12px;border-radius:10px;border:none;font-size:14px;margin-top:10px;height:130px;background:#334155;color:#fff;box-sizing:border-box}
+</style>
+</head>
+<body>
+<h1>📣 Central de Divulgação</h1>
+
+<select id="loja">
+<option>🟡 Mercado Livre</option>
+<option>🔵 Magalu</option>
+</select>
+
+<input id="prod" placeholder="Nome do produto (ex: Fone Bluetooth)">
+<input id="preco" placeholder="Preço (ex: 99,90)">
+<input id="link" placeholder="Cole aqui o link de afiliado">
+
+<button onclick="montar()">✨ Montar (rápido)</button>
+<button class="azul" onclick="ia()">🤖 IA escrever pra mim</button>
+<textarea id="msg" placeholder="Sua mensagem aparece aqui..."></textarea>
+<button class="azul" onclick="enviar()">📤 Compartilhar</button>
+<button class="azul" onclick="copiarMsg()">📋 Copiar mensagem</button>
+
+<script>
+function montar(){
+  var l=document.getElementById('link').value.trim();
+  if(!l){alert('Cole o link de afiliado!');return;}
+  var p=document.getElementById('prod').value||'Oferta imperdível';
+  var v=document.getElementById('preco').value?('\n💰 Por apenas R$ '+document.getElementById('preco').value+' 😱'):'';
+  document.getElementById('msg').value='🔥 '+p+v+'\n👉 '+l+'\nCorre que tá voando! 🚀';
+}
+async function ia(){
+  var l=document.getElementById('link').value.trim();
+  if(!l){alert('Cole o link de afiliado!');return;}
+  document.getElementById('msg').value='🤖 IA escrevendo...';
+  try{
+    var r=await fetch('/api/ia',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        produto:document.getElementById('prod').value,
+        preco:document.getElementById('preco').value,
+        loja:document.getElementById('loja').value,
+        link:l
+      })
+    });
+    var d=await r.json();
+    document.getElementById('msg').value=d.text||'IA não respondeu';
+  }catch(e){
+    document.getElementById('msg').value='❌ Erro: '+e.message;
+  }
+}
+function enviar(){
+  if(navigator.share){navigator.share({title:'Oferta 🔥',text:document.getElementById('msg').value});}
+}
+function copiarMsg(){
+  navigator.clipboard.writeText(document.getElementById('msg').value);
+  alert('✅ Mensagem copiada!');
+}
+</script>
+</body>
+</html>
