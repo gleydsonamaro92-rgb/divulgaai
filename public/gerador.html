@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DivulgaAI — Gerador de Links</title>
+<style>
+body{font-family:-apple-system,sans-serif;background:#0f172a;color:#e2e8f0;padding:20px 16px}
+h1{font-size:20px;text-align:center}
+h3{font-size:15px;margin-top:22px}
+input{width:100%;padding:12px;border-radius:10px;border:none;font-size:14px;box-sizing:border-box}
+button{width:100%;padding:14px;margin-top:10px;border:none;border-radius:12px;background:#10b981;color:#052e16;font-weight:700;font-size:15px}
+.azul{background:#3b82f6;color:#fff}
+.res{background:#1e293b;border-radius:12px;padding:12px;margin-top:14px;font-size:13px;word-break:break-all}
+</style>
+</head>
+<body>
+<h1>🔗 Gerador de Link de Afiliado</h1>
+
+<input id="u" placeholder="Cole aqui o link do produto do Mercado Livre">
+<button onclick="gerar()">✨ Gerar meu link de afiliado</button>
+
+<div id="r" class="res" style="display:none">
+  <div id="link"></div>
+  <button class="azul" onclick="copiar()">📋 Copiar link</button>
+  <button onclick="compartilhar()">📤 Compartilhar agora</button>
+</div>
+
+<h3>🔥 Prontos pra divulgar (Ofertas do ML):</h3>
+<button class="azul" onclick="usar('https://www.mercadolivre.com.br/ofertas')">🛒 Ofertas do dia</button>
+<button class="azul" onclick="usar('https://lista.mercadolivre.com.br/mais-vendidos')">🔥 Mais vendidos gerais</button>
+
+<script>
+const WORD = 'gleydsonwand';
+const TOOL = '50570101';
+let atual = '';
+
+function afiliado(url){
+  url = url.trim().split('#')[0];
+  if (url.indexOf('http') !== 0) return '';
+  return url + (url.includes('?') ? '&' : '?') +
+         'matt_word=' + WORD + '&matt_tool=' + TOOL;
+}
+
+function gerar(){
+  const l = afiliado(document.getElementById('u').value);
+  if (!l) { alert('Cole um link começando com https://'); return; }
+  mostrar(l);
+}
+
+function usar(base){ mostrar(afiliado(base)); }
+
+function mostrar(l){
+  atual = l;
+  document.getElementById('link').textContent = l;
+  document.getElementById('r').style.display = 'block';
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+async function copiar(){
+  try { await navigator.clipboard.writeText(atual); alert('✅ Link copiado!'); }
+  catch(e) { prompt('Segure e copie:', atual); }
+}
+
+function compartilhar(){
+  if (navigator.share) { navigator.share({ title: 'Oferta no Mercado Livre 🛒', url: atual }); }
+  else { copiar(); }
+}
+</script>
+</body>
+</html>
