@@ -13,21 +13,36 @@ app.get('/api/status', (req, res) => {
 
 app.post('/api/ia', async (req, res) => {
   try {
-    const { produto, preco, loja, link } = req.body;
-    if (!produto || !link) return res.json({ ok: false, text: 'Preencha produto e link!' });
+    const produto = req.body.produto;
+    const preco = req.body.preco;
+    const loja = req.body.loja;
+    const link = req.body.link;
+    if (!produto || !link) {
+      return res.json({ ok: false, text: 'Preencha produto e link!' });
+    }
     const chave = process.env.GEMINI_API_KEY;
-    if (!chave) return res.json({ ok: false, text: 'Chave GEMINI_API_KEY ausente no Render (Passo 2!' });
+    if (!chave) {
+      return res.json({ ok: false, text: 'Chave GEMINI_API_KEY ausente no Render!' });
+    }
 
     const pedido = 'Escreva uma mensagem curta e animada de divulgação de afiliado em português brasileiro, com emojis, máximo 4 linhas. Produto: ' + produto + '. Preço: ' + (preco || 'não informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com este link em uma linha própria: ' + link;
 
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-      body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
-    });
-    const d = await r.json();
-    const texto = d && d.candidates && d.candidates[0].content.parts[0].text;
-    res.json({ ok: true, text: texto || 'IA não respondeu' });
+    const modelos = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+    for (var i = 0; i < modelos.length; i++) {
+      try {
+        var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelos[i] + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+          body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
+        });
+        var d = await r.json();
+        var texto = d.candidates && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0].text;
+        if (texto) {
+          return res.json({ ok: true, text: texto });
+        }
+      } catch (e) {}
+    }
+    res.json({ ok: false, text: 'Não consegui falar com a IA. Confira a chave GEMINI_API_KEY no Render!' });
   } catch (e) {
     res.json({ ok: false, text: 'Erro: ' + e.message });
   }
