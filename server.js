@@ -105,3 +105,112 @@ app.post('/api/produto', async (req, res) => {
     let link = String(req.body.link || '').trim();
     if (!link) { return res.json({ ok: false, text: 'Cole um link!'
 });
+
+  app.post('/api/produto', async (req, res) => {
+  try {
+    let link = String(req.body.link || '').trim();
+    if (!link) { return res.json({ ok: false, text: 'Cole um link!' }); }
+    if (link.indexOf('http') !== 0) { link = 'https://' + link; }
+
+    const pagina = await espiarPagina(link);
+    let resultado = null;
+
+    let mlb = null;
+    const mUrl = pagina.urlFinal.match(/MLB-?(\d{4,})/i);
+    if (mUrl) { mlb = mUrl; }
+    else if (pagina.html) {
+      const mHtml = pagina.html.substring(0, 250000).match(/MLB-?(\d{4,})/i);
+      if (mHtml) { mlb = mHtml; }
+    }
+
+    if (mlb) {
+      const id = 'MLB' + mlb[1];
+      if (pagina.urlFinal.indexOf('/p/') !== -1) {
+        resultado = await portaCatalogoML(id);
+      }
+      if (!resultado) { resultado = await portaItemML(id); }
+      if (!resultado) { resultado = await portaCatalogoML(id); }
+    }
+
+    if (!resultado || !resultado.foto) {
+      const foto = acharFotoNoHtml(pagina.html);
+      if (foto) {
+        let titulo = resultado && resultado.titulo ? resultado.titulo : acharTituloNoHtml(pagina.html);
+        let preco = resultado && resultado.preco ? resultado.preco : acharPrecoNoHtml(pagina.html);
+        resultado = { titulo: titulo, preco: preco, foto: foto };
+      }
+    }
+
+    if (!resultado || !resultado.foto) {
+      return res.json({ ok: false, text: '🚪 Bati nas 3 portas e nenhuma abriu 😅 Plano B: segure o dedo na foto do produto no site → "Adicionar às Fotos" (10 segundinhos)!' });
+    }
+
+    res.json({ ok: true, titulo: resultado.titulo || '', preco: resultado.preco || '', foto: resultado.foto });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+app.get('/api/env', (req, res) => {
+  const chave = (process.env.GEMINI_API_KEY || '').trim();
+  res.json({
+    chaveNoServidor: chave.length > 0,
+    formatoDaChave: chave.startsWith('AQ.') ? 'NOVO (AQ.' : (chave.startsWith('AIza') ? 'classico (AIza)' : 'desconhecido'),
+    tamanhoDaChave: chave.length
+  });
+});
+
+async function chamarModelo(modelo, chave, pedido) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+    body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
+  });
+  const d = await r.json();
+  const texto = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0].text;
+  if (texto) return { ok: true, text: texto };
+  const lotado = r.status === 429 || r.status === 503 || (d && d.error && d.error.message && d.error.message.indexOf('high demand') !== -1);
+  return { ok: false, lotado: lotado, msg: d && d.error ? d.error.message : 'sem texto' };
+}
+
+app.post('/api/ia', async (req, res) => {
+  try {
+    const produto = req.body.produto;
+    const preco = req.body.preco;
+    const loja = req.body.loja;
+    const link = req.body.link;
+    const tom = req.body.tom || 'engracada';
+    const modo = req.body.modo || 'grupo';
+    if (!produto || !link) {
+      return res.json({ ok: false, text: 'Preencha produto e link!' });
+    }
+    const chave = (process.env.GEMINI_API_KEY || '').trim();
+    if (!chave) {
+      return res.json({ ok: false, text: 'Chave ausente no Render!' });
+    }
+    const descricaoTom = DESCRICAO_TOM[tom] || DESCRICAO_TOM.engracada;
+    const descricaoModo = DESCRICAO_MODO[modo] || DESCRICAO_MODO.grupo;
+    const pedido = 'Escreva em portugues brasileiro ' + descricaoModo + '. O tom deve ser ' + descricaoTom + '. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + link;
+
+    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
+
+    for (let rodada = 1; rodada <= 2; rodada++) {
+      let ficouLotado = false;
+      for (const m of modelos) {
+        const resultado = await chamarModelo(m, chave, pedido);
+        if (resultado.ok) {
+          return res.json({ ok: true, text: resultado.text });
+        }
+        if (resultado.lotado) { ficouLotado = true; }
+      }
+      if (rodada === 1 && ficouLotado) {
+        await dormir(6000);
+      }
+    }
+    res.json({ ok: false, text: 'O Google esta com a fila muito cheia agora. Tente de novo em alguns minutinhos!' });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+app.listen(PORT, () => console.log('DivulgaAI v8 - Detetive de 3 Portas no ar!'));
