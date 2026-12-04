@@ -82,7 +82,7 @@ async function portaCatalogoML(id) {
     let foto = '';
     if (d.buy_box_winner && d.buy_box_winner.price) { preco = formatarPreco(d.buy_box_winner.price); }
     if (d.photos && d.photos[0] && d.photos[0].url) { foto = String(d.photos[0].url).replace('http://', 'https://'); }
-    if (titulo || foto) { return { titulo: titulo, preco: preco, foto: foto }; }
+    if (titulo || foto) return { titulo: titulo, preco: preco, foto: foto };
     return null;
   } catch (e) { return null; }
 }
@@ -103,12 +103,6 @@ async function portaItemML(id) {
 app.post('/api/produto', async (req, res) => {
   try {
     let link = String(req.body.link || '').trim();
-    if (!link) { return res.json({ ok: false, text: 'Cole um link!'
-});
-
-  app.post('/api/produto', async (req, res) => {
-  try {
-    let link = String(req.body.link || '').trim();
     if (!link) { return res.json({ ok: false, text: 'Cole um link!' }); }
     if (link.indexOf('http') !== 0) { link = 'https://' + link; }
 
@@ -125,9 +119,7 @@ app.post('/api/produto', async (req, res) => {
 
     if (mlb) {
       const id = 'MLB' + mlb[1];
-      if (pagina.urlFinal.indexOf('/p/') !== -1) {
-        resultado = await portaCatalogoML(id);
-      }
+      if (pagina.urlFinal.indexOf('/p/') !== -1) { resultado = await portaCatalogoML(id); }
       if (!resultado) { resultado = await portaItemML(id); }
       if (!resultado) { resultado = await portaCatalogoML(id); }
     }
@@ -135,17 +127,97 @@ app.post('/api/produto', async (req, res) => {
     if (!resultado || !resultado.foto) {
       const foto = acharFotoNoHtml(pagina.html);
       if (foto) {
-        let titulo = resultado && resultado.titulo ? resultado.titulo : acharTituloNoHtml(pagina.html);
-        let preco = resultado && resultado.preco ? resultado.preco : acharPrecoNoHtml(pagina.html);
+        const titulo = resultado && resultado.titulo ? resultado.titulo : acharTituloNoHtml(pagina.html);
+        const preco = resultado && resultado.preco ? resultado.preco : acharPrecoNoHtml(pagina.html);
         resultado = { titulo: titulo, preco: preco, foto: foto };
       }
     }
 
     if (!resultado || !resultado.foto) {
-      return res.json({ ok: false, text: '🚪 Bati nas 3 portas e nenhuma abriu 😅 Plano B: segure o dedo na foto do produto no site → "Adicionar às Fotos" (10 segundinhos)!' });
+      return res.json({ ok: false, text: 'Bati nas 3 portas e nenhuma abriu. Plano B: segure o dedo na foto no site e toque "Adicionar as Fotos"!' });
     }
 
     res.json({ ok: true, titulo: resultado.titulo || '', preco: resultado.preco || '', foto: resultado.foto });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+async function pegarTendencias() {
+  let termos = [];
+  try {
+    const r = await fetch('https://api.mercadolibre.com/trends/lookup/MLB', { headers: CABECALHOS });
+    if (r.ok) {
+      const d = await r.json();
+      const vetor = Array.isArray(d) ? d : (d && Array.isArray(d.results) ? d.results : []);
+      for (const it of vetor) {
+        const k = it && (it.keyword || it.name || it.term || it.query);
+        if (k) termos.push(String(k));
+      }
+    }
+  } catch (e) { }
+
+  if (termos.length === 0) {
+    try {
+      const r = await fetch('https://trends.google.com/trending/rss?geo=BR', { headers: CABECALHOS });
+      if (r.ok) {
+        const xml = await r.text();
+        const blocos = xml.split('<item>');
+        for (let i = 1; i < blocos.length && termos.length < 15; i++) {
+          const m = blocos[i].match(/<title>([\s\S]*?)<\/title>/);
+          if (m) {
+            const t = m[1].replace(/&amp;/g, '&').replace(/<!\[CDATA\[/g, '').replace(/\]\]>/g, '').trim();
+            if (t) termos.push(t);
+          }
+        }
+      }
+    } catch (e) { }
+  }
+  return termos;
+}
+
+app.get('/api/trends', async (req, res) => {
+  try {
+    const termos = await pegarTendencias();
+    if (termos.length === 0) {
+      return res.json({ ok: false, text: 'O radar nao pegou nada agora. Plano B: abre https://www.mercadolivre.com.br/ofertas no navegador!' });
+    }
+    res.json({ ok: true, fonte: 'radar', termos: termos.slice(0, 30) });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+app.post('/api/radar', async (req, res) => {
+  try {
+    const chave = (process.env.GEMINI_API_KEY || '').trim();
+    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
+
+    const tendencias = await pegarTendencias();
+    const momento = tendencias.length
+      ? ' As buscas em alta no Brasil agora incluem: ' + tendencias.join(', ') + '. Use isso como pista quando fizer sentido.'
+      : ' ';
+
+    const pedido = 'Voce e consultor de afiliados no Brasil, especialista em achar produtos que vendem forte.' + momento +
+      ' Sugira 8 produtos concretos e bem especificos para divulgar hoje no Mercado Livre e na Magalu ' +
+      '(pense em: fones, smartwatch, air fryer, caixa de som, cozinha, casa, fitness, tecnologia, moda infantil, brinquedos da epoca). ' +
+      'Formato OBRIGATORIO: sem numeracao, cada produto em UMA linha exatamente assim: ' +
+      'Nome do produto | preco aproximado em reais | loja sugerida | motivo curto com menos de 8 palavras. ' +
+      'Nao invente marcas incertas, prefira generico e real (ex: Fone Bluetooth com cancelamento de ruido). ' +
+      'No final, escreva a palavra DICA: e diga em uma frase qual produto divulgar primeiro hoje e por que.';
+
+    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
+
+    for (let rodada = 1; rodada <= 2; rodada++) {
+      let ficouLotado = false;
+      for (const m of modelos) {
+        const resultado = await chamarModelo(m, chave, pedido);
+        if (resultado.ok) { return res.json({ ok: true, text: resultado.text }); }
+        if (resultado.lotado) { ficouLotado = true; }
+      }
+      if (rodada === 1 && ficouLotado) { await dormir(6000); }
+    }
+    res.json({ ok: false, text: 'O Google esta com a fila cheia agora. Tenta de novo em alguns minutinhos!' });
   } catch (e) {
     res.json({ ok: false, text: 'Erro: ' + e.message });
   }
@@ -181,13 +253,10 @@ app.post('/api/ia', async (req, res) => {
     const link = req.body.link;
     const tom = req.body.tom || 'engracada';
     const modo = req.body.modo || 'grupo';
-    if (!produto || !link) {
-      return res.json({ ok: false, text: 'Preencha produto e link!' });
-    }
+    if (!produto || !link) { return res.json({ ok: false, text: 'Preencha produto e link!' }); }
     const chave = (process.env.GEMINI_API_KEY || '').trim();
-    if (!chave) {
-      return res.json({ ok: false, text: 'Chave ausente no Render!' });
-    }
+    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
+
     const descricaoTom = DESCRICAO_TOM[tom] || DESCRICAO_TOM.engracada;
     const descricaoModo = DESCRICAO_MODO[modo] || DESCRICAO_MODO.grupo;
     const pedido = 'Escreva em portugues brasileiro ' + descricaoModo + '. O tom deve ser ' + descricaoTom + '. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + link;
@@ -198,14 +267,10 @@ app.post('/api/ia', async (req, res) => {
       let ficouLotado = false;
       for (const m of modelos) {
         const resultado = await chamarModelo(m, chave, pedido);
-        if (resultado.ok) {
-          return res.json({ ok: true, text: resultado.text });
-        }
+        if (resultado.ok) { return res.json({ ok: true, text: resultado.text }); }
         if (resultado.lotado) { ficouLotado = true; }
       }
-      if (rodada === 1 && ficouLotado) {
-        await dormir(6000);
-      }
+      if (rodada === 1 && ficouLotado) { await dormir(6000); }
     }
     res.json({ ok: false, text: 'O Google esta com a fila muito cheia agora. Tente de novo em alguns minutinhos!' });
   } catch (e) {
@@ -213,51 +278,4 @@ app.post('/api/ia', async (req, res) => {
   }
 });
 
-app.post('/api/radar', async (req, res) => {
-  try {
-    const chave = (process.env.GEMINI_API_KEY || '').trim();
-    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
-
-    let tendencias = [];
-    try {
-      const r = await fetch('https://trends.google.com/trending/rss?geo=BR', { headers: CABECALHOS });
-      const xml = await r.text();
-      const blocos = xml.split('<item>');
-      for (let i = 1; i < blocos.length && tendencias.length < 15; i++) {
-        const m = blocos[i].match(/<title>([\s\S]*?)<\/title>/);
-        if (m) { tendencias.push(m[1].replace(/&amp;/g, '&').replace(/<!\[CDATA\[|\]\]>/g, '').trim()); }
-      }
-    } catch (e) { }
-
-    const momento = tendencias.length
-      ? ' As buscas em alta no Brasil agora incluem: ' + tendencias.join(', ') + '. Use isso como pista quando fizer sentido. '
-      : ' ';
-
-    const pedido = 'Voce e consultor de afiliados no Brasil, especialista em achar produtos que vendem forte.' + momento +
-      'Sugira 8 produtos concretos e bem especificos para divulgar hoje no Mercado Livre e na Magalu ' +
-      '(pense em: fones, smartwatch, air fryer, caixa de som, cozinha, casa, fitness, tecnologia, moda, moda infantil, brinquedos da epoca). ' +
-      'Formato OBRIGATORIO: sem numeracao, cada produto em UMA linha exatamente assim: ' +
-      'Nome do produto | preco aproximado em reais | loja sugerida | motivo curto em menos de 8 palavras. ' +
-      'Nao invente marcas incertas, prefira generico e real (ex: Fone Bluetooth com cancelamento de ruido). ' +
-      'No final, escreva a palavra DICA: e diga em uma frase qual produto divulgar primeiro hoje e por que.';
-
-    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
-
-    for (let rodada = 1; rodada <= 2; rodada++) {
-      let ficouLotado = false;
-      for (const m of modelos) {
-        const resultado = await chamarModelo(m, chave, pedido);
-        if (resultado.ok) {
-          return res.json({ ok: true, text: resultado.text });
-        }
-        if (resultado.lotado) { ficouLotado = true; }
-      }
-      if (rodada === 1 && ficouLotado) { await dormir(6000); }
-    }
-    res.json({ ok: false, text: 'O Google esta com a fila cheia agora. Tenta de novo em minutinhos!' });
-  } catch (e) {
-    res.json({ ok: false, text: 'Erro: ' + e.message });
-  }
-});
-
-app.listen(PORT, () => console.log('DivulgaAI v9 - Radar no ar!'));
+app.listen(PORT, () => console.log('DivulgaAI v10 - Radar completo no ar!'));
