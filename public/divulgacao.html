@@ -1,9 +1,16 @@
 <!DOCTYPE html>
+<!-- DivulgaAI v11 :: cliques rastreados + historico + icone -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DivulgaAI 🚀</title>
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" type="image/png" href="/icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DivulgaAI">
+<meta name="theme-color" content="#302b63">
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; padding: 16px; font-family: -apple-system, sans-serif; background: linear-gradient(160deg,#0f0c29,#302b63,#24243e); color: #fff; min-height: 100vh; }
@@ -20,6 +27,8 @@ textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
 .btnAcao { padding: 11px 16px; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
 .btnCop { background: #3ddc84; color: #06331a; }
 .btnZap { background: linear-gradient(90deg,#25d366,#128c7e); color: #fff; }
+.btnUsar { background: linear-gradient(90deg,#7b2ff7,#f107a3); color: #fff; }
+.btnDel { background: #b3261e; color: #fff; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip { border: none; border-radius: 20px; padding: 9px 14px; background: rgba(255,255,255,.12); color: #fff; font-size: 14px; cursor: pointer; }
 .chip.ativo { background: linear-gradient(90deg,#7b2ff7,#f107a3); font-weight: 700; }
@@ -29,7 +38,15 @@ textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
 #fotoBox img { max-width: 180px; border-radius: 12px; display: block; margin: 0 auto; }
 #radarBox { padding: 16px; border-radius: 16px; background: rgba(255,255,255,.08); }
 #radarTxt { min-height: 200px; background: rgba(0,0,0,.25); }
+#linkBox, #statsBox, #histBox { display: none; margin-top: 14px; padding: 14px; border-radius: 14px; background: rgba(0,0,0,.25); }
 #pctOut { min-height: 150px; margin-top: 4px; }
+.statItem, .histItem { background: rgba(255,255,255,.08); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; }
+.statTop { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cliqueNum { font-weight: 800; font-size: 16px; }
+.mini { padding: 7px 10px; border: none; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; margin: 6px 6px 0 0; }
+.miniCop { background: #3ddc84; color: #06331a; }
+.miniUse { background: linear-gradient(90deg,#7b2ff7,#f107a3); color: #fff; }
+.linkCurto { word-break: break-all; opacity: .8; font-size: 12px; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -53,7 +70,7 @@ textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
 
 <div class="card">
   <h2>🛍️ Produto</h2>
-  <label>Link do produto</label>
+  <label>Link do produto (o teu de AFILIADO!)</label>
   <input id="iLink" placeholder="https://mercadolivre.com/...">
   <div class="acoes"><button class="btnAcao btnCop" id="btnFoto">🔎 Buscar FOTO e dados</button></div>
   <div id="fotoBox"><img id="fotoImg" alt="Foto do produto"></div>
@@ -91,8 +108,39 @@ textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
   </div>
 </div>
 
-<div class="card pacote">
-  <h2>📦 Pacote (vários de uma vez)</h2>
+<div class="card">
+  <h2>📊 Cliques rastreados</h2>
+  <p class="dica">Cola o teu link de AFILIADO na campainha de cima, cria o atalho e USA o atalho na propaganda — aí cada clique fica contado!</p>
+  <div class="acoes">
+    <button class="btnAcao btnCop" id="btnEncurtar">🔗 Criar link rastreado</button>
+    <button class="btnAcao btnZap" id="btnStats">📊 Ver cliques</button>
+  </div>
+  <div id="linkBox">
+    <label>Teu atalho rastreado</label>
+    <input id="encurtadoTxt" readonly>
+    <div class="acoes">
+      <button id="btnEncCop" class="btnAcao btnCop">📋 Copiar atalho</button>
+      <button id="btnEncUsar" class="btnAcao btnUsar">🎯 Usar no anúncio</button>
+    </div>
+  </div>
+  <div id="statsBox">
+    <div id="statsLista"></div>
+    <p class="dica">⚠️ No plano grátis o Render dorme e zera os contadores na soneca. Os cliques de hoje servem pra DECIDIR hoje!</p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📚 Histórico</h2>
+  <p class="dica">Tudo que tu gera fica salvo AQUI no teu iPhone — nem Render dormindo apaga!</p>
+  <div class="acoes">
+    <button class="btnAcao btnCop" id="btnHist">📚 Histórico (0)</button>
+    <button class="btnAcao btnDel" id="btnHistLimpar">🗑️ Apagar tudo</button>
+  </div>
+  <div id="histBox"><div id="histLista"></div></div>
+</div>
+
+<div class="card">
+  <h2>📦 Pacote (vários de uma vz)</h2>
   <p class="dica">Uma linha por produto no formato: Produto | Preço | Loja | Link</p>
   <textarea id="lista" placeholder="Fone XYZ | R$ 99 | Mercado Livre | https://..."></textarea>
   <button class="btnIA" id="btnPacote">📦 Gerar PACOTE</button>
@@ -105,20 +153,39 @@ textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
 <script>
 var tom = 'engracada';
 var modo = 'grupo';
+var statsCache = [];
+var histCache = [];
+var TOM_NOME = { engracada: '😂', profissional: '💼', urgencia: '🔥', emocional: '❤️' };
+var MODO_NOME = { grupo: '💬 Grupo', status: '📱 Status', instagram: '📸 Insta', anuncio: '🛒 Anúncio', roteiro: '🎬 Roteiro' };
 
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function mostrarErro(m) { var e = document.getElementById('erro'); e.textContent = m; e.style.display = 'block'; e.scrollIntoView(); }
+function dataBonita(ms) { var d = new Date(ms); return d.toLocaleDateString('pt-BR') + ' às ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
 
 async function copiarTexto(t) {
   try {
     if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return; }
   } catch (e) { }
   var ta = document.createElement('textarea');
-  ta.value = t;
-  ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta);
-  ta.focus(); ta.select();
+  ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.focus(); ta.select();
   try { document.execCommand('copy'); } catch (e) { }
   document.body.removeChild(ta);
+}
+
+function lerHist() { try { return JSON.parse(localStorage.getItem('div_hist') || '[]'); } catch (e) { return []; } }
+function salvarHist(item) {
+  try {
+    var h = lerHist();
+    h.unshift(item);
+    if (h.length > 50) { h = h.slice(0, 50); }
+    localStorage.setItem('div_hist', JSON.stringify(h));
+  } catch (e) { }
+  atualizarBtnHist();
+}
+function atualizarBtnHist() {
+  var b = document.getElementById('btnHist');
+  if (b) { b.textContent = '📚 Histórico (' + lerHist().length + ')'; }
 }
 
 function interpretarLinha(l) {
@@ -180,6 +247,7 @@ document.getElementById('btnIA').addEventListener('click', async function () {
       document.getElementById('resultadoTxt').value = d.text;
       document.getElementById('resBox').style.display = 'block';
       document.getElementById('resBox').scrollIntoView();
+      salvarHist({ produto: produto, tom: tom, modo: modo, texto: d.text, quando: Date.now() });
     } else { mostrarErro(d.text); }
   } catch (e) { mostrarErro('Erro de conexão. Tenta de novo!'); }
   b.disabled = false; b.textContent = '🤖 Gerar propaganda';
@@ -200,8 +268,7 @@ document.getElementById('btnRadar').addEventListener('click', async function () 
   var b = this;
   var box = document.getElementById('radarBox');
   document.getElementById('erro').style.display = 'none';
-  b.disabled = true;
-  b.textContent = '📡 Varrendo o Brasil...';
+  b.disabled = true; b.textContent = '📡 Varrendo o Brasil...';
   box.style.display = 'block';
   document.getElementById('radarTxt').value = '🕵️ Investigando as tendências de hoje...';
   try {
@@ -237,6 +304,117 @@ document.getElementById('btnRadarPacote').addEventListener('click', function () 
   lista.scrollIntoView();
 });
 
+document.getElementById('btnEncurtar').addEventListener('click', async function () {
+  var destino = document.getElementById('iLink').value.trim();
+  var nome = document.getElementById('iProduto').value.trim() || 'Produto';
+  if (!destino) { mostrarErro('Cola o link de afiliado na campainha "Link do produto" primeiro!'); return; }
+  if (destino.indexOf('/c/') !== -1 && destino.indexOf(location.hostname) !== -1) { mostrarErro('Esse já é atalho rastreado! Cola o link de AFILIADO direto.'); return; }
+  document.getElementById('erro').style.display = 'none';
+  var b = this; b.disabled = true; b.textContent = '🔗 Criando...';
+  try {
+    var r = await fetch('/api/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ destino: destino, nome: nome }) });
+    var d = await r.json();
+    if (d.ok) {
+      document.getElementById('encurtadoTxt').value = d.curto;
+      document.getElementById('linkBox').style.display = 'block';
+      document.getElementById('linkBox').scrollIntoView();
+    } else { mostrarErro(d.text); }
+  } catch (e) { mostrarErro('Erro de conexão. Tenta de novo!'); }
+  b.disabled = false; b.textContent = '🔗 Criar link rastreado';
+});
+
+document.getElementById('btnEncCop').addEventListener('click', async function () {
+  await copiarTexto(document.getElementById('encurtadoTxt').value);
+  this.textContent = '✅ Copiado!';
+  var b = this; setTimeout(function () { b.textContent = '📋 Copiar atalho'; }, 2000);
+});
+
+document.getElementById('btnEncUsar').addEventListener('click', function () {
+  document.getElementById('iLink').value = document.getElementById('encurtadoTxt').value;
+  this.textContent = '✅ Atalho no anúncio!';
+  var b = this; setTimeout(function () { b.textContent = '🎯 Usar no anúncio'; }, 2500);
+});
+
+document.getElementById('btnStats').addEventListener('click', async function () {
+  document.getElementById('erro').style.display = 'none';
+  var b = this; b.disabled = true; b.textContent = '📊 Contando...';
+  try {
+    var r = await fetch('/api/links');
+    var d = await r.json();
+    if (!d.ok) { mostrarErro(d.text || 'Deu ruim ao buscar os cliques!'); }
+    else {
+      var mapa = d.links || {};
+      statsCache = [];
+      for (var id in mapa) { if (mapa.hasOwnProperty(id)) { statsCache.push({ id: id, nome: mapa[id].nome, cliques: mapa[id].cliques, curto: location.origin + '/c/' + id }); } }
+      statsCache.sort(function (a, b2) { return b2.cliques - a.cliques; });
+      var html = '';
+      if (statsCache.length === 0) { html = '<p class="dica">Nenhum atalho ainda! Cria o primeiro aí em cima 👆</p>'; }
+      for (var i = 0; i < statsCache.length; i++) {
+        var it = statsCache[i];
+        html += '<div class="statItem"><div class="statTop"><b>' + esc(it.nome) + '</b><span class="cliqueNum">👆 ' + it.cliques + '</span></div><div class="linkCurto">' + esc(it.curto) + '</div><button class="mini miniCop" data-i="' + i + '">📋 Copiar atalho</button> <button class="mini miniUse" data-i="' + i + '">🎯 Usar no anúncio</button></div>';
+      }
+      document.getElementById('statsLista').innerHTML = html;
+      document.getElementById('statsBox').style.display = 'block';
+      document.getElementById('statsBox').scrollIntoView();
+    }
+  } catch (e) { mostrarErro('Erro de conexão. Tenta de novo!'); }
+  b.disabled = false; b.textContent = '📊 Ver cliques';
+});
+
+document.getElementById('statsLista').addEventListener('click', async function (ev) {
+  var t = ev.target;
+  if (!t.getAttribute || t.getAttribute('data-i') === null) { return; }
+  var item = statsCache[Number(t.getAttribute('data-i'))];
+  if (!item) { return; }
+  if (t.classList.contains('miniCop')) {
+    await copiarTexto(item.curto);
+    var ant = t.textContent; t.textContent = '✅ Copiado!';
+    setTimeout(function () { t.textContent = ant; }, 2000);
+  } else if (t.classList.contains('miniUse')) {
+    document.getElementById('iLink').value = item.curto;
+    var a2 = t.textContent; t.textContent = '✅ No anúncio!';
+    setTimeout(function () { t.textContent = a2; }, 2000);
+  }
+});
+
+document.getElementById('btnHist').addEventListener('click', function () {
+  histCache = lerHist();
+  var html = '';
+  if (histCache.length === 0) { html = '<p class="dica">Vazio! Gera a primeira propaganda que ela aparece aqui 💾</p>'; }
+  for (var i = 0; i < histCache.length; i++) {
+    var it = histCache[i];
+    html += '<div class="histItem"><div class="statTop"><b>' + esc(it.produto) + '</b><span class="cliqueNum">' + (TOM_NOME[it.tom] || '') + '</span></div><div class="linkCurto">' + (MODO_NOME[it.modo] || '') + ' · ' + dataBonita(it.quando) + '</div><button class="mini miniCop" data-i="' + i + '">📋 Copiar</button> <button class="mini miniUse" data-i="' + i + '">♻️ Reabrir</button></div>';
+  }
+  document.getElementById('histLista').innerHTML = html;
+  document.getElementById('histBox').style.display = 'block';
+  document.getElementById('histBox').scrollIntoView();
+});
+
+document.getElementById('histLista').addEventListener('click', async function (ev) {
+  var t = ev.target;
+  if (!t.getAttribute || t.getAttribute('data-i') === null) { return; }
+  var it = histCache[Number(t.getAttribute('data-i'))];
+  if (!it) { return; }
+  if (t.classList.contains('miniCop')) {
+    await copiarTexto(it.texto);
+    var ant = t.textContent; t.textContent = '✅ Copiado!';
+    setTimeout(function () { t.textContent = ant; }, 2000);
+  } else if (t.classList.contains('miniUse')) {
+    document.getElementById('resultadoTxt').value = it.texto;
+    document.getElementById('resBox').style.display = 'block';
+    document.getElementById('resBox').scrollIntoView();
+  }
+});
+
+document.getElementById('btnHistLimpar').addEventListener('click', function () {
+  if (lerHist().length === 0) { mostrarErro('Já tá vazio!'); return; }
+  if (confirm('Apagar TODAS as propagandas salvas? Não tem volta!')) {
+    try { localStorage.removeItem('div_hist'); } catch (e) { }
+    atualizarBtnHist();
+    document.getElementById('histBox').style.display = 'none';
+  }
+});
+
 document.getElementById('btnPacote').addEventListener('click', async function () {
   var brutas = document.getElementById('lista').value.split('\n');
   var linhas = [];
@@ -259,8 +437,10 @@ document.getElementById('btnPacote').addEventListener('click', async function ()
     try {
       var r = await fetch('/api/ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ produto: o2.produto, preco: o2.preco, loja: o2.loja, link: o2.link, tom: tom, modo: modo }) });
       var d = await r.json();
-      if (d.ok) { acumulado += '📢 ' + o2.produto + '\n\n' + d.text + '\n\n──────────────\n\n'; }
-      else { falhas.push(o2.produto); }
+      if (d.ok) {
+        acumulado += '📢 ' + o2.produto + '\n\n' + d.text + '\n\n──────────────\n\n';
+        salvarHist({ produto: o2.produto, tom: tom, modo: modo, texto: d.text, quando: Date.now() });
+      } else { falhas.push(o2.produto); }
     } catch (e) { falhas.push(o2.produto); }
     if (n < prontas.length - 1) { await new Promise(function (resp) { setTimeout(resp, 800); }); }
   }
@@ -278,6 +458,8 @@ document.getElementById('btnPctCop').addEventListener('click', async function ()
   this.textContent = '✅ Copiado!';
   var b = this; setTimeout(function () { b.textContent = '📋 Copiar pacote'; }, 2000);
 });
+
+atualizarBtnHist();
 </script>
 </body>
 </html>
