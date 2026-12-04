@@ -18,6 +18,15 @@
   .tom.ativa, .modo.ativa { border-color: #ffb703; background: rgba(255,183,3,0.18); font-weight: bold; }
   .btnIA { width: 100%; margin-top: 26px; padding: 17px; font-size: 17px; font-weight: bold; border: none; border-radius: 14px; background: linear-gradient(90deg, #ff6d00, #ffb703); color: #141428; }
   .btnIA:disabled { opacity: 0.55; }
+  .btnBuscar { width: 100%; margin-top: 10px; padding: 13px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: rgba(255,255,255,0.16); color: #fff; }
+  .btnBuscar:disabled { opacity: 0.55; }
+  #preview { display: none; margin-top: 14px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,0.08); }
+  #preview img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; background: #fff; }
+  #titP { font-size: 15px; margin-top: 12px; font-weight: bold; }
+  #preP { font-size: 18px; margin-top: 6px; color: #ffb703; font-weight: bold; }
+  #btnUsar { display: block; width: 100%; margin-top: 12px; padding: 13px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: #2ec4b6; color: #05323a; }
+  #abrirFoto { display: block; text-align: center; font-size: 13px; margin-top: 12px; color: #4cc9f0; }
+  .avisoFoto { font-size: 12px; opacity: 0.6; text-align: center; margin-top: 6px; line-height: 1.5; }
   #aviso { text-align: center; font-size: 13px; margin-top: 14px; opacity: 0.6; display: none; }
   #erro { display: none; margin-top: 18px; padding: 14px; border-radius: 12px; background: rgba(255,80,80,0.15); color: #ffc9c9; font-size: 14px; text-align: center; }
   .resultado { display: none; margin-top: 26px; padding: 20px; border-radius: 18px; background: rgba(255,255,255,0.08); }
@@ -44,8 +53,21 @@
   <h1>🚀 DivulgaAI</h1>
   <p class="sub">Sua propaganda com IA em segundos</p>
 
+  <label>🔗 Link de afiliado (cole primeiro!)</label>
+  <input id="link" placeholder="Cole aqui seu link (ML funciona!)">
+  <button class="btnBuscar" id="btnBuscar">🔎 Buscar FOTO e dados do produto</button>
+
+  <div id="preview">
+    <img id="fotoP" alt="">
+    <p id="titP"></p>
+    <p id="preP"></p>
+    <button id="btnUsar">✍️ Usar esses dados na propaganda</button>
+    <a id="abrirFoto" href="#" target="_blank">🖼️ Abrir foto em tela cheia</a>
+    <p class="avisoFoto">iPhone: toque e SEGURE na foto → "Adicionar à Fotos". Pronto, sem print!</p>
+  </div>
+
   <label>🏷️ Produto</label>
-  <input id="produto" placeholder="Ex: Fone Bluetooth Turbo">
+  <input id="produto" placeholder="Ex: Fone Bluetooth Turbo (ou deixa a IA preencher!)">
 
   <label>💰 Preço (opcional)</label>
   <input id="preco" placeholder="Ex: R$ 49,90">
@@ -53,15 +75,13 @@
   <label>🏬 Loja (opcional)</label>
   <input id="loja" placeholder="Ex: Mercado Livre">
 
-  <label>🔗 Link de afiliado</label>
-  <input id="link" placeholder="Cole aqui seu link">
-
   <label>📍 Onde vai postar?</label>
   <div class="tons">
-    <button class="modo ativa" data-modo="grupo">💬 Grupo de Zap</button>
+    <button class="modo ativa" data-modo="grupo">💬 Grupo</button>
     <button class="modo" data-modo="status">⚡ Status</button>
     <button class="modo" data-modo="instagram">📸 Instagram</button>
     <button class="modo" data-modo="anuncio">🛒 Anúncio</button>
+    <button class="modo" data-modo="roteiro">🎬 Roteiro de Short</button>
   </div>
 
   <label>🎭 E o tom da mensagem?</label>
@@ -88,10 +108,9 @@
 
   <div class="pacote">
     <h2>📦 Pacote de produtos</h2>
-    <p class="dica">Um produto por linha. Formato: <b>Produto | Preço | Link</b> (preço opcional). Quer dizer a loja também? <b>Produto | Preço | Loja | Link</b>. Até 30 por vez!</p>
-    <label>Sua lista de produtos:</label>
+    <p class="dica">Um por linha: <b>Produto | Preço | Link</b> (preço opcional). Até 30 por vez!</p>
     <textarea id="lista" placeholder="Fone Bluetooth | R$ 49,90 | https://seulink1
-Air Fryer Mondial | R$ 129 | Magalu | https://seulink2
+Air Fryer Mondial | R$ 129 | https://seulink2
 Smartwatch X9 | https://seulink3"></textarea>
     <button class="btnIA" id="btnPacote">📦 Gerar PACOTE</button>
     <p id="progresso"></p>
@@ -141,6 +160,51 @@ function mostrarErro(msg) {
   erro.textContent = msg;
   erro.style.display = 'block';
 }
+
+document.getElementById('btnBuscar').addEventListener('click', async function () {
+  var link = document.getElementById('link').value.trim();
+  document.getElementById('erro').style.display = 'none';
+  if (!link) {
+    mostrarErro('⚠️ Cole o link primeiro!');
+    return;
+  }
+  var botao = this;
+  botao.disabled = true;
+  botao.textContent = '🕵️ Investigando o link...';
+  try {
+    var r = await fetch('/api/produto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ link: link })
+    });
+    var d = await r.json();
+    if (d.ok) {
+      document.getElementById('fotoP').src = d.foto;
+      document.getElementById('titP').textContent = d.titulo;
+      document.getElementById('preP').textContent = d.preco;
+      document.getElementById('abrirFoto').href = d.foto;
+      document.getElementById('preview').style.display = 'block';
+      document.getElementById('produto').value = d.titulo;
+      document.getElementById('preco').value = d.preco;
+    } else {
+      mostrarErro(d.text);
+    }
+  } catch (e) {
+    mostrarErro('Erro de conexão. Tenta de novo!');
+  }
+  botao.disabled = false;
+  botao.textContent = '🔎 Buscar FOTO e dados do produto';
+});
+
+document.getElementById('btnUsar').addEventListener('click', function () {
+  document.getElementById('produto').value = document.getElementById('titP').textContent;
+  document.getElementById('preco').value = document.getElementById('preP').textContent;
+  mostrarErro('');
+  document.getElementById('erro').style.display = 'none';
+  this.textContent = '✅ Dados aplicados!';
+  var b = this;
+  setTimeout(function () { b.textContent = '✍️ Usar esses dados na propaganda'; }, 2000);
+});
 
 document.getElementById('btnIA').addEventListener('click', async function () {
   var produto = document.getElementById('produto').value.trim();
@@ -220,18 +284,14 @@ function montarListaPacote() {
 function criarCartao(numero, texto) {
   var cartao = document.createElement('div');
   cartao.className = 'cartao';
-
   var num = document.createElement('div');
   num.className = 'num';
   num.textContent = 'Produto ' + numero + ' ✨';
-
   var txt = document.createElement('textarea');
   txt.value = texto;
   txt.className = 'cartaoTxt';
-
   var acoes = document.createElement('div');
   acoes.className = 'acoes';
-
   var bCop = document.createElement('button');
   bCop.className = 'btnAcao btnCop';
   bCop.textContent = '📋 Copiar';
@@ -240,14 +300,12 @@ function criarCartao(numero, texto) {
     bCop.textContent = '✅ Copiado!';
     setTimeout(function () { bCop.textContent = '📋 Copiar'; }, 2000);
   });
-
   var bZap = document.createElement('button');
   bZap.className = 'btnAcao btnZap';
   bZap.textContent = '📲 WhatsApp';
   bZap.addEventListener('click', function () {
     window.open('https://wa.me/?text=' + encodeURIComponent(txt.value), '_blank');
   });
-
   acoes.appendChild(bCop);
   acoes.appendChild(bZap);
   cartao.appendChild(num);
@@ -260,19 +318,14 @@ document.getElementById('btnPacote').addEventListener('click', async function ()
   document.getElementById('erro').style.display = 'none';
   var resultado = montarListaPacote();
   var itens = resultado.itens;
-
   if (itens.length === 0) {
     mostrarErro('⚠️ Cole sua lista primeiro! Formato: Produto | Preço | Link');
     return;
   }
   if (itens.length > 30) {
-    mostrarErro('⚠️ Maximum 30 produtos por vez! Sua lista tem ' + itens.length + '.');
+    mostrarErro('⚠️ Máximo 30 produtos por vez! Sua lista tem ' + itens.length + '.');
     return;
   }
-  if (resultado.invalidas > 0) {
-    mostrarErro('⚠️ ' + resultado.invalidas + ' linha(s) inválida(s) foram ignoradas. Indo com as ' + itens.length + ' boas!');
-  }
-
   var botao = this;
   var progresso = document.getElementById('progresso');
   var botaoTodas = document.getElementById('btnTodas');
@@ -284,7 +337,6 @@ document.getElementById('btnPacote').addEventListener('click', async function ()
 
   var ok = 0;
   var falhas = 0;
-
   for (var n = 0; n < itens.length; n++) {
     progresso.textContent = '⚡ Gerando ' + (n + 1) + ' de ' + itens.length + '...';
     var item = itens[n];
@@ -305,9 +357,8 @@ document.getElementById('btnPacote').addEventListener('click', async function ()
     if (!funcionou) { falhas++; }
     await pausa(700);
   }
-
   if (ok > 0) { botaoTodas.style.display = 'block'; }
-  progresso.textContent = '✅ Pronto! ' + ok + ' propagandas geradas' + (falhas > 0 ? ' | ' + falhas + ' falharam (toca de novo pra repetir as que faltaram!)' : '') + ' | ⏱️ Compartilhar seu dia de trabalho!';
+  progresso.textContent = '✅ Pronto! ' + ok + ' propagandas geradas' + (falhas > 0 ? ' | ' + falhas + ' falharam' : '');
   botao.disabled = false;
   botao.textContent = '📦 Gerar PACOTE';
 });
@@ -319,8 +370,9 @@ document.getElementById('btnTodas').addEventListener('click', async function () 
     textos.push(areas[i].value);
   }
   await copiarTexto(textos.join('\n\n————————\n\n'));
-  document.getElementById('btnTodas').textContent = '✅ TODAS copiadas! Cola onde quiser!';
-  setTimeout(function () { document.getElementById('btnTodas').textContent = '📋 Copiar TODAS as propagandas'; }, 2500);
+  var b = this;
+  b.textContent = '✅ TODAS copiadas!';
+  setTimeout(function () { b.textContent = '📋 Copiar TODAS as propagandas'; }, 2500);
 });
 </script>
 </body>
