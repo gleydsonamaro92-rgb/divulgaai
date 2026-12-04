@@ -5,374 +5,278 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DivulgaAI 🚀</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
-  body { background: linear-gradient(160deg, #141428, #1d2b4a); color: #fff; min-height: 100vh; padding: 30px 18px 70px; }
-  .container { max-width: 480px; margin: 0 auto; }
-  h1 { font-size: 32px; text-align: center; }
-  .sub { text-align: center; opacity: 0.65; margin: 6px 0 26px; font-size: 15px; }
-  label { display: block; font-size: 13px; margin: 16px 0 6px; opacity: 0.85; }
-  input, textarea { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 16px; background: rgba(255,255,255,0.12); color: #fff; outline: none; }
-  input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.4); }
-  .tons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-  .tom, .modo { padding: 13px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 15px; }
-  .tom.ativa, .modo.ativa { border-color: #ffb703; background: rgba(255,183,3,0.18); font-weight: bold; }
-  .btnIA { width: 100%; margin-top: 26px; padding: 17px; font-size: 17px; font-weight: bold; border: none; border-radius: 14px; background: linear-gradient(90deg, #ff6d00, #ffb703); color: #141428; }
-  .btnIA:disabled { opacity: 0.55; }
-  .btnBuscar { width: 100%; margin-top: 10px; padding: 13px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: rgba(255,255,255,0.16); color: #fff; }
-  .btnBuscar:disabled { opacity: 0.55; }
-  #preview { display: none; margin-top: 14px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,0.08); }
-  #preview img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; background: #fff; }
-  #titP { font-size: 15px; margin-top: 12px; font-weight: bold; }
-  #preP { font-size: 18px; margin-top: 6px; color: #ffb703; font-weight: bold; }
-  #btnUsar { display: block; width: 100%; margin-top: 12px; padding: 13px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: #2ec4b6; color: #05323a; }
-  #abrirFoto { display: block; text-align: center; font-size: 13px; margin-top: 12px; color: #4cc9f0; }
-  .avisoFoto { font-size: 12px; opacity: 0.6; text-align: center; margin-top: 6px; line-height: 1.5; }
-  #aviso { text-align: center; font-size: 13px; margin-top: 14px; opacity: 0.6; display: none; }
-  #erro { display: none; margin-top: 18px; padding: 14px; border-radius: 12px; background: rgba(255,80,80,0.15); color: #ffc9c9; font-size: 14px; text-align: center; }
-  .resultado { display: none; margin-top: 26px; padding: 20px; border-radius: 18px; background: rgba(255,255,255,0.08); }
-  .resultado.aberto { display: block; }
-  #txt { min-height: 150px; resize: vertical; line-height: 1.5; background: rgba(0,0,0,0.25); }
-  .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-  .btnAcao { padding: 15px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; }
-  .btnCop { background: #4cc9f0; color: #10314a; }
-  .btnZap { background: #25d366; color: #06331b; }
-  #okCopiado { text-align: center; font-size: 13px; margin-top: 10px; color: #95d5b2; display: none; }
-  .pacote { margin-top: 36px; padding-top: 24px; border-top: 1px dashed rgba(255,255,255,0.25); }
-  .pacote h2 { font-size: 19px; margin-bottom: 4px; }
-  .dica { font-size: 12px; opacity: 0.55; margin-top: 6px; line-height: 1.5; }
-  #lista { min-height: 130px; resize: vertical; line-height: 1.6; }
-  #progresso { text-align: center; font-size: 14px; margin-top: 14px; opacity: 0.85; display: none; }
-  .cartao { margin-top: 16px; padding: 16px; border-radius: 16px; background: rgba(255,255,255,0.08); }
-  .cartao .num { font-size: 12px; opacity: 0.6; margin-bottom: 10px; }
-  .cartao textarea { min-height: 110px; resize: vertical; line-height: 1.5; background: rgba(0,0,0,0.25); }
-  #btnTodas { display: none; width: 100%; margin-top: 20px; padding: 16px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: #c77dff; color: #2a004a; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; font-family: -apple-system, sans-serif; background: linear-gradient(160deg,#0f0c29,#302b63,#24243e); color: #fff; min-height: 100vh; }
+h1 { text-align: center; font-size: 26px; margin: 10px 0 2px; }
+.sub { text-align: center; opacity: .8; margin: 0 0 16px; font-size: 14px; }
+.card { max-width: 640px; margin: 0 auto 18px; background: rgba(255,255,255,.07); border-radius: 18px; padding: 18px; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+label { display: block; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }
+input, textarea { width: 100%; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.15); color: #fff; border-radius: 12px; padding: 12px; font-size: 16px; }
+textarea { min-height: 90px; resize: vertical; line-height: 1.5; }
+.btnIA { width: 100%; margin-top: 14px; padding: 15px; border: none; border-radius: 14px; background: linear-gradient(90deg,#7b2ff7,#f107a3); color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; }
+.btnIA:disabled { opacity: .6; }
+.acoes { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.btnAcao { padding: 11px 16px; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.btnCop { background: #3ddc84; color: #06331a; }
+.btnZap { background: linear-gradient(90deg,#25d366,#128c7e); color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { border: none; border-radius: 20px; padding: 9px 14px; background: rgba(255,255,255,.12); color: #fff; font-size: 14px; cursor: pointer; }
+.chip.ativo { background: linear-gradient(90deg,#7b2ff7,#f107a3); font-weight: 700; }
+.dica { font-size: 12.5px; opacity: .75; margin: 10px 0 0; }
+#erro { display: none; max-width: 640px; margin: 0 auto 18px; background: #b3261e; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+#fotoBox, #radarBox, #resBox, #pctBox { display: none; margin-top: 14px; }
+#fotoBox img { max-width: 180px; border-radius: 12px; display: block; margin: 0 auto; }
+#radarBox { padding: 16px; border-radius: 16px; background: rgba(255,255,255,.08); }
+#radarTxt { min-height: 200px; background: rgba(0,0,0,.25); }
+#pctOut { min-height: 150px; margin-top: 4px; }
 </style>
 </head>
 <body>
-<div class="container">
-  <h1>🚀 DivulgaAI</h1>
-  <p class="sub">Sua propaganda com IA em segundos</p>
+<h1>🚀 DivulgaAI</h1>
+<p class="sub">Propagandas prontas no teu jeito</p>
 
-  <label>🔗 Link de afiliado (cole primeiro!)</label>
-  <input id="link" placeholder="Cole aqui seu link (ML funciona!)">
-  <button class="btnBuscar" id="btnBuscar">🔎 Buscar FOTO e dados do produto</button>
+<div id="erro"></div>
 
-  <div id="preview">
-    <img id="fotoP" alt="">
-    <p id="titP"></p>
-    <p id="preP"></p>
-    <button id="btnUsar">✍️ Usar esses dados na propaganda</button>
-    <a id="abrirFoto" href="#" target="_blank">🖼️ Abrir foto em tela cheia</a>
-    <p class="avisoFoto">iPhone: toque e SEGURE na foto → "Adicionar à Fotos". Pronto, sem print!</p>
-  </div>
-
-  <label>🏷️ Produto</label>
-  <input id="produto" placeholder="Ex: Fone Bluetooth Turbo (ou deixa a IA preencher!)">
-
-  <label>💰 Preço (opcional)</label>
-  <input id="preco" placeholder="Ex: R$ 49,90">
-
-  <label>🏬 Loja (opcional)</label>
-  <input id="loja" placeholder="Ex: Mercado Livre">
-
-  <label>📍 Onde vai postar?</label>
-  <div class="tons">
-    <button class="modo ativa" data-modo="grupo">💬 Grupo</button>
-    <button class="modo" data-modo="status">⚡ Status</button>
-    <button class="modo" data-modo="instagram">📸 Instagram</button>
-    <button class="modo" data-modo="anuncio">🛒 Anúncio</button>
-    <button class="modo" data-modo="roteiro">🎬 Roteiro de Short</button>
-  </div>
-
-  <label>🎭 E o tom da mensagem?</label>
-  <div class="tons">
-    <button class="tom ativa" data-tom="engracada">😄 Engraçada</button>
-    <button class="tom" data-tom="profissional">💼 Profissional</button>
-    <button class="tom" data-tom="urgencia">🔥 Urgência</button>
-    <button class="tom" data-tom="emocional">❤️ Emocional</button>
-  </div>
-
-  <button class="btnIA" id="btnIA">🤖 IA escrever pra mim</button>
-  <p id="aviso">🛏️ Servidor dormindo? O primeiro pedido pode levar ~1 minutinho...</p>
-  <p id="erro"></p>
-
-  <div class="resultado" id="bloco">
-    <label>✨ Sua propaganda (pode editar antes de enviar!)</label>
-    <textarea id="txt"></textarea>
+<div class="card">
+  <button class="btnIA" id="btnRadar">📡 Radar: o que divulgar hoje?</button>
+  <div id="radarBox">
+    <label>🔥 Sugestões do radar (preço é APROXIMADO, confere na hora!)</label>
+    <textarea id="radarTxt" readonly></textarea>
     <div class="acoes">
-      <button id="btnCopiar" class="btnAcao btnCop">📋 Copiar</button>
-      <button id="btnZap" class="btnAcao btnZap">📲 WhatsApp</button>
+      <button id="btnRadarCop" class="btnAcao btnCop">📋 Copiar tudo</button>
+      <button id="btnRadarPacote" class="btnAcao btnZap">📦 Jogar pro Pacote</button>
     </div>
-    <p id="okCopiado">✅ Copiado! Agora é só colar onde quiser.</p>
+    <p class="dica">Gostou de algum? Gera o link de afiliado e TROCA o "SEU-LINK-AQUI" por ele antes de gerar o pacote!</p>
   </div>
+</div>
 
-  <div class="pacote">
-    <h2>📦 Pacote de produtos</h2>
-    <p class="dica">Um por linha: <b>Produto | Preço | Link</b> (preço opcional). Até 30 por vez!</p>
-    <textarea id="lista" placeholder="Fone Bluetooth | R$ 49,90 | https://seulink1
-Air Fryer Mondial | R$ 129 | https://seulink2
-Smartwatch X9 | https://seulink3"></textarea>
-    <button class="btnIA" id="btnPacote">📦 Gerar PACOTE</button>
-    <p id="progresso"></p>
-    <div id="cartoes"></div>
-    <button id="btnTodas">📋 Copiar TODAS as propagandas</button>
+<div class="card">
+  <h2>🛍️ Produto</h2>
+  <label>Link do produto</label>
+  <input id="iLink" placeholder="https://mercadolivre.com/...">
+  <div class="acoes"><button class="btnAcao btnCop" id="btnFoto">🔎 Buscar FOTO e dados</button></div>
+  <div id="fotoBox"><img id="fotoImg" alt="Foto do produto"></div>
+  <label>Produto</label>
+  <input id="iProduto" placeholder="Ex: Fone Bluetooth XYZ">
+  <label>Preço</label>
+  <input id="iPreco" placeholder="Ex: R$ 99,90">
+  <label>Loja</label>
+  <input id="iLoja" placeholder="Ex: Mercado Livre">
+</div>
+
+<div class="card">
+  <h2>🎨 Tom da propaganda</h2>
+  <div class="chips" id="chipsTom">
+    <button class="chip ativo" data-v="engracada">😂 Engraçada</button>
+    <button class="chip" data-v="profissional">💼 Profissional</button>
+    <button class="chip" data-v="urgencia">🔥 Urgência</button>
+    <button class="chip" data-v="emocional">❤️ Emocional</button>
+  </div>
+  <label>Onde vai postar</label>
+  <div class="chips" id="chipsModo">
+    <button class="chip ativo" data-v="grupo">💬 Grupo</button>
+    <button class="chip" data-v="status">📱 Status</button>
+    <button class="chip" data-v="instagram">📸 Instagram</button>
+    <button class="chip" data-v="anuncio">🛒 Anúncio</button>
+    <button class="chip" data-v="roteiro">🎬 Roteiro</button>
+  </div>
+  <button class="btnIA" id="btnIA">🤖 Gerar propaganda</button>
+  <div id="resBox">
+    <textarea id="resultadoTxt"></textarea>
+    <div class="acoes">
+      <button id="btnCop" class="btnAcao btnCop">📋 Copiar</button>
+      <button id="btnZap" class="btnAcao btnZap">🟢 WhatsApp</button>
+    </div>
+  </div>
+</div>
+
+<div class="card pacote">
+  <h2>📦 Pacote (vários de uma vez)</h2>
+  <p class="dica">Uma linha por produto no formato: Produto | Preço | Loja | Link</p>
+  <textarea id="lista" placeholder="Fone XYZ | R$ 99 | Mercado Livre | https://..."></textarea>
+  <button class="btnIA" id="btnPacote">📦 Gerar PACOTE</button>
+  <div id="pctBox">
+    <textarea id="pctOut"></textarea>
+    <div class="acoes"><button id="btnPctCop" class="btnAcao btnCop">📋 Copiar pacote</button></div>
   </div>
 </div>
 
 <script>
-function pausa(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+var tom = 'engracada';
+var modo = 'grupo';
 
-async function copiarTexto(texto) {
+function mostrarErro(m) { var e = document.getElementById('erro'); e.textContent = m; e.style.display = 'block'; e.scrollIntoView(); }
+
+async function copiarTexto(t) {
   try {
-    await navigator.clipboard.writeText(texto);
-  } catch (e) {
-    var t = document.createElement('textarea');
-    t.value = texto;
-    document.body.appendChild(t);
-    t.focus();
-    t.select();
-    document.execCommand('copy');
-    document.body.removeChild(t);
-  }
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return; }
+  } catch (e) { }
+  var ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { document.execCommand('copy'); } catch (e) { }
+  document.body.removeChild(ta);
 }
 
-let tomAtivo = 'engracada';
-let modoAtivo = 'grupo';
-
-document.querySelectorAll('.tom').forEach(function (b) {
-  b.addEventListener('click', function () {
-    document.querySelectorAll('.tom').forEach(function (x) { x.classList.remove('ativa'); });
-    b.classList.add('ativa');
-    tomAtivo = b.dataset.tom;
-  });
-});
-
-document.querySelectorAll('.modo').forEach(function (b) {
-  b.addEventListener('click', function () {
-    document.querySelectorAll('.modo').forEach(function (x) { x.classList.remove('ativa'); });
-    b.classList.add('ativa');
-    modoAtivo = b.dataset.modo;
-  });
-});
-
-function mostrarErro(msg) {
-  var erro = document.getElementById('erro');
-  erro.textContent = msg;
-  erro.style.display = 'block';
+function interpretarLinha(l) {
+  var p = l.split('|');
+  for (var i = 0; i < p.length; i++) { p[i] = p[i].trim(); }
+  if (p.length >= 4) return { produto: p[0], preco: p[1], loja: p[2], link: p[3] };
+  if (p.length === 3) return { produto: p[0], preco: p[1], loja: '', link: p[2] };
+  if (p.length === 2) return { produto: p[0], preco: '', loja: '', link: p[1] };
+  return { produto: l, preco: '', loja: '', link: '' };
 }
 
-document.getElementById('btnBuscar').addEventListener('click', async function () {
-  var link = document.getElementById('link').value.trim();
+var chipsT = document.querySelectorAll('#chipsTom .chip');
+for (var ci = 0; ci < chipsT.length; ci++) {
+  chipsT[ci].addEventListener('click', function () {
+    for (var j = 0; j < chipsT.length; j++) { chipsT[j].classList.remove('ativo'); }
+    this.classList.add('ativo');
+    tom = this.getAttribute('data-v');
+  });
+}
+var chipsM = document.querySelectorAll('#chipsModo .chip');
+for (var cm = 0; cm < chipsM.length; cm++) {
+  chipsM[cm].addEventListener('click', function () {
+    for (var j = 0; j < chipsM.length; j++) { chipsM[j].classList.remove('ativo'); }
+    this.classList.add('ativo');
+    modo = this.getAttribute('data-v');
+  });
+}
+
+document.getElementById('btnFoto').addEventListener('click', async function () {
+  var link = document.getElementById('iLink').value.trim();
+  if (!link) { mostrarErro('Cola o link primeiro!'); return; }
   document.getElementById('erro').style.display = 'none';
-  if (!link) {
-    mostrarErro('⚠️ Cole o link primeiro!');
-    return;
-  }
-  var botao = this;
-  botao.disabled = true;
-  botao.textContent = '🕵️ Investigando o link...';
+  var b = this; b.disabled = true; b.textContent = '🕵️ Investigando...';
   try {
-    var r = await fetch('/api/produto', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ link: link })
-    });
+    var r = await fetch('/api/produto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: link }) });
     var d = await r.json();
     if (d.ok) {
-      document.getElementById('fotoP').src = d.foto;
-      document.getElementById('titP').textContent = d.titulo;
-      document.getElementById('preP').textContent = d.preco;
-      document.getElementById('abrirFoto').href = d.foto;
-      document.getElementById('preview').style.display = 'block';
-      document.getElementById('produto').value = d.titulo;
-      document.getElementById('preco').value = d.preco;
-    } else {
-      mostrarErro(d.text);
-    }
-  } catch (e) {
-    mostrarErro('Erro de conexão. Tenta de novo!');
-  }
-  botao.disabled = false;
-  botao.textContent = '🔎 Buscar FOTO e dados do produto';
-});
-
-document.getElementById('btnUsar').addEventListener('click', function () {
-  document.getElementById('produto').value = document.getElementById('titP').textContent;
-  document.getElementById('preco').value = document.getElementById('preP').textContent;
-  mostrarErro('');
-  document.getElementById('erro').style.display = 'none';
-  this.textContent = '✅ Dados aplicados!';
-  var b = this;
-  setTimeout(function () { b.textContent = '✍️ Usar esses dados na propaganda'; }, 2000);
+      document.getElementById('fotoImg').src = d.foto;
+      document.getElementById('fotoBox').style.display = 'block';
+      if (d.titulo && !document.getElementById('iProduto').value.trim()) { document.getElementById('iProduto').value = d.titulo; }
+      if (d.preco && !document.getElementById('iPreco').value.trim()) { document.getElementById('iPreco').value = d.preco; }
+    } else { mostrarErro(d.text); }
+  } catch (e) { mostrarErro('Erro de conexão. Tenta de novo!'); }
+  b.disabled = false; b.textContent = '🔎 Buscar FOTO e dados';
 });
 
 document.getElementById('btnIA').addEventListener('click', async function () {
-  var produto = document.getElementById('produto').value.trim();
-  var preco = document.getElementById('preco').value.trim();
-  var loja = document.getElementById('loja').value.trim();
-  var link = document.getElementById('link').value.trim();
-  var bloco = document.getElementById('bloco');
-  var aviso = document.getElementById('aviso');
+  var produto = document.getElementById('iProduto').value.trim();
+  var preco = document.getElementById('iPreco').value.trim();
+  var loja = document.getElementById('iLoja').value.trim();
+  var link = document.getElementById('iLink').value.trim();
+  if (!produto || !link) { mostrarErro('Preenche o produto e o link!'); return; }
   document.getElementById('erro').style.display = 'none';
-
-  if (!produto || !link) {
-    mostrarErro('⚠️ Preencha pelo menos o produto e o link!');
-    return;
-  }
-
-  var botao = this;
-  botao.disabled = true;
-  botao.textContent = '🤖 Pensando...';
-  bloco.classList.remove('aberto');
-  aviso.style.display = 'block';
-
+  var b = this; b.disabled = true; b.textContent = '🤖 Escrevendo...';
   try {
-    var r = await fetch('/api/ia', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ produto: produto, preco: preco, loja: loja, link: link, tom: tomAtivo, modo: modoAtivo })
-    });
+    var r = await fetch('/api/ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ produto: produto, preco: preco, loja: loja, link: link, tom: tom, modo: modo }) });
     var d = await r.json();
     if (d.ok) {
-      document.getElementById('txt').value = d.text;
-      bloco.classList.add('aberto');
-    } else {
-      mostrarErro(d.text);
-    }
-  } catch (e) {
-    mostrarErro('Erro de conexão. Tenta de novo!');
-  }
-
-  botao.disabled = false;
-  botao.textContent = '🤖 IA escrever pra mim';
-  aviso.style.display = 'none';
+      document.getElementById('resultadoTxt').value = d.text;
+      document.getElementById('resBox').style.display = 'block';
+      document.getElementById('resBox').scrollIntoView();
+    } else { mostrarErro(d.text); }
+  } catch (e) { mostrarErro('Erro de conexão. Tenta de novo!'); }
+  b.disabled = false; b.textContent = '🤖 Gerar propaganda';
 });
 
-document.getElementById('btnCopiar').addEventListener('click', async function () {
-  await copiarTexto(document.getElementById('txt').value);
-  document.getElementById('okCopiado').style.display = 'block';
-  setTimeout(function () { document.getElementById('okCopiado').style.display = 'none'; }, 2500);
+document.getElementById('btnCop').addEventListener('click', async function () {
+  await copiarTexto(document.getElementById('resultadoTxt').value);
+  this.textContent = '✅ Copiado!';
+  var b = this; setTimeout(function () { b.textContent = '📋 Copiar'; }, 2000);
 });
 
 document.getElementById('btnZap').addEventListener('click', function () {
-  var texto = document.getElementById('txt').value;
-  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+  var t = document.getElementById('resultadoTxt').value;
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
 });
 
-function montarListaPacote() {
-  var linhas = document.getElementById('lista').value.split('\n');
-  var itens = [];
-  var invalidas = 0;
+document.getElementById('btnRadar').addEventListener('click', async function () {
+  var b = this;
+  var box = document.getElementById('radarBox');
+  document.getElementById('erro').style.display = 'none';
+  b.disabled = true;
+  b.textContent = '📡 Varrendo o Brasil...';
+  box.style.display = 'block';
+  document.getElementById('radarTxt').value = '🕵️ Investigando as tendências de hoje...';
+  try {
+    var r = await fetch('/api/radar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    var d = await r.json();
+    if (d.ok) { document.getElementById('radarTxt').value = d.text; }
+    else { box.style.display = 'none'; mostrarErro(d.text); }
+  } catch (e) { box.style.display = 'none'; mostrarErro('Erro de conexão. Tenta de novo!'); }
+  b.disabled = false; b.textContent = '📡 Radar: o que divulgar hoje?';
+});
+
+document.getElementById('btnRadarCop').addEventListener('click', async function () {
+  await copiarTexto(document.getElementById('radarTxt').value);
+  this.textContent = '✅ Copiado!';
+  var b = this; setTimeout(function () { b.textContent = '📋 Copiar tudo'; }, 2000);
+});
+
+document.getElementById('btnRadarPacote').addEventListener('click', function () {
+  var linhas = document.getElementById('radarTxt').value.split('\n');
+  var boas = [];
   for (var i = 0; i < linhas.length; i++) {
-    var linha = linhas[i].trim();
-    if (!linha) { continue; }
-    var partes = linha.split('|');
-    for (var j = 0; j < partes.length; j++) { partes[j] = partes[j].trim(); }
-    if (partes.length === 2) {
-      itens.push({ produto: partes[0], preco: '', loja: '', link: partes[1] });
-    } else if (partes.length === 3) {
-      itens.push({ produto: partes[0], preco: partes[1], loja: '', link: partes[2] });
-    } else if (partes.length === 4) {
-      itens.push({ produto: partes[0], preco: partes[1], loja: partes[2], link: partes[3] });
-    } else {
-      invalidas++;
+    var p = linhas[i].split('|');
+    for (var j = 0; j < p.length; j++) { p[j] = p[j].trim(); }
+    if (p.length >= 2 && p[0] && p[1] && p[0].indexOf('DICA:') === -1) {
+      boas.push(p[0] + (p[2] ? ' | ' + p[1] + ' | ' + p[2] : ' | ' + p[1]) + ' | SEU-LINK-AQUI');
     }
   }
-  return { itens: itens, invalidas: invalidas };
-}
-
-function criarCartao(numero, texto) {
-  var cartao = document.createElement('div');
-  cartao.className = 'cartao';
-  var num = document.createElement('div');
-  num.className = 'num';
-  num.textContent = 'Produto ' + numero + ' ✨';
-  var txt = document.createElement('textarea');
-  txt.value = texto;
-  txt.className = 'cartaoTxt';
-  var acoes = document.createElement('div');
-  acoes.className = 'acoes';
-  var bCop = document.createElement('button');
-  bCop.className = 'btnAcao btnCop';
-  bCop.textContent = '📋 Copiar';
-  bCop.addEventListener('click', async function () {
-    await copiarTexto(txt.value);
-    bCop.textContent = '✅ Copiado!';
-    setTimeout(function () { bCop.textContent = '📋 Copiar'; }, 2000);
-  });
-  var bZap = document.createElement('button');
-  bZap.className = 'btnAcao btnZap';
-  bZap.textContent = '📲 WhatsApp';
-  bZap.addEventListener('click', function () {
-    window.open('https://wa.me/?text=' + encodeURIComponent(txt.value), '_blank');
-  });
-  acoes.appendChild(bCop);
-  acoes.appendChild(bZap);
-  cartao.appendChild(num);
-  cartao.appendChild(txt);
-  cartao.appendChild(acoes);
-  document.getElementById('cartoes').appendChild(cartao);
-}
-
-document.getElementById('btnPacote').addEventListener('click', async function () {
-  document.getElementById('erro').style.display = 'none';
-  var resultado = montarListaPacote();
-  var itens = resultado.itens;
-  if (itens.length === 0) {
-    mostrarErro('⚠️ Cole sua lista primeiro! Formato: Produto | Preço | Link');
-    return;
-  }
-  if (itens.length > 30) {
-    mostrarErro('⚠️ Máximo 30 produtos por vez! Sua lista tem ' + itens.length + '.');
-    return;
-  }
-  var botao = this;
-  var progresso = document.getElementById('progresso');
-  var botaoTodas = document.getElementById('btnTodas');
-  botao.disabled = true;
-  botao.textContent = '⏳ Pacote correndo...';
-  progresso.style.display = 'block';
-  botaoTodas.style.display = 'none';
-  document.getElementById('cartoes').innerHTML = '';
-
-  var ok = 0;
-  var falhas = 0;
-  for (var n = 0; n < itens.length; n++) {
-    progresso.textContent = '⚡ Gerando ' + (n + 1) + ' de ' + itens.length + '...';
-    var item = itens[n];
-    var funcionou = false;
-    try {
-      var r = await fetch('/api/ia', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ produto: item.produto, preco: item.preco, loja: item.loja, link: item.link, tom: tomAtivo, modo: modoAtivo })
-      });
-      var d = await r.json();
-      if (d.ok) {
-        criarCartao(n + 1, d.text);
-        ok++;
-        funcionou = true;
-      }
-    } catch (e) { }
-    if (!funcionou) { falhas++; }
-    await pausa(700);
-  }
-  if (ok > 0) { botaoTodas.style.display = 'block'; }
-  progresso.textContent = '✅ Pronto! ' + ok + ' propagandas geradas' + (falhas > 0 ? ' | ' + falhas + ' falharam' : '');
-  botao.disabled = false;
-  botao.textContent = '📦 Gerar PACOTE';
+  if (boas.length === 0) { mostrarErro('Não achei linhas de produto no radar pra jogar no pacote!'); return; }
+  var lista = document.getElementById('lista');
+  lista.value = (lista.value ? lista.value + '\n' : '') + boas.join('\n');
+  this.textContent = '✅ ' + boas.length + ' no pacote!';
+  var b = this; setTimeout(function () { b.textContent = '📦 Jogar pro Pacote'; }, 2500);
+  lista.scrollIntoView();
 });
 
-document.getElementById('btnTodas').addEventListener('click', async function () {
-  var textos = [];
-  var areas = document.querySelectorAll('.cartaoTxt');
-  for (var i = 0; i < areas.length; i++) {
-    textos.push(areas[i].value);
+document.getElementById('btnPacote').addEventListener('click', async function () {
+  var brutas = document.getElementById('lista').value.split('\n');
+  var linhas = [];
+  for (var i = 0; i < brutas.length; i++) { var t = brutas[i].trim(); if (t) { linhas.push(t); } }
+  if (linhas.length === 0) { mostrarErro('Cola pelo menos 1 produto na lista do pacote!'); return; }
+  document.getElementById('erro').style.display = 'none';
+  var prontas = []; var semLink = [];
+  for (var k = 0; k < linhas.length; k++) {
+    var o = interpretarLinha(linhas[k]);
+    if (!o.produto) { continue; }
+    if (!o.link || o.link === 'SEU-LINK-AQUI') { semLink.push(o.produto); }
+    else { prontas.push(o); }
   }
-  await copiarTexto(textos.join('\n\n————————\n\n'));
-  var b = this;
-  b.textContent = '✅ TODAS copiadas!';
-  setTimeout(function () { b.textContent = '📋 Copiar TODAS as propagandas'; }, 2500);
+  if (prontas.length === 0) { mostrarErro('Pulei todas as linhas por falta de link! Troca o SEU-LINK-AQUI pelo teu link de afiliado.'); return; }
+  var b = this; b.disabled = true;
+  var acumulado = ''; var falhas = [];
+  for (var n = 0; n < prontas.length; n++) {
+    var o2 = prontas[n];
+    b.textContent = '⏳ Gerando ' + (n + 1) + ' de ' + prontas.length + '...';
+    try {
+      var r = await fetch('/api/ia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ produto: o2.produto, preco: o2.preco, loja: o2.loja, link: o2.link, tom: tom, modo: modo }) });
+      var d = await r.json();
+      if (d.ok) { acumulado += '📢 ' + o2.produto + '\n\n' + d.text + '\n\n──────────────\n\n'; }
+      else { falhas.push(o2.produto); }
+    } catch (e) { falhas.push(o2.produto); }
+    if (n < prontas.length - 1) { await new Promise(function (resp) { setTimeout(resp, 800); }); }
+  }
+  var aviso = '';
+  if (semLink.length > 0) { aviso += '⚠️ PULEI ' + semLink.length + ' sem link: ' + semLink.join('; ') + '\n\n'; }
+  if (falhas.length > 0) { aviso += '⚠️ FALHARAM na fila do Google (toca de novo pra regenerar!): ' + falhas.join('; ') + '\n\n'; }
+  document.getElementById('pctOut').value = aviso + '═══ PACOTE PRONTO (' + prontas.length + ' ok) ═══\n\n' + acumulado;
+  document.getElementById('pctBox').style.display = 'block';
+  document.getElementById('pctBox').scrollIntoView();
+  b.disabled = false; b.textContent = '📦 Gerar PACOTE';
+});
+
+document.getElementById('btnPctCop').addEventListener('click', async function () {
+  await copiarTexto(document.getElementById('pctOut').value);
+  this.textContent = '✅ Copiado!';
+  var b = this; setTimeout(function () { b.textContent = '📋 Copiar pacote'; }, 2000);
 });
 </script>
 </body>
