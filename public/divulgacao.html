@@ -14,8 +14,8 @@
   input, textarea { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 16px; background: rgba(255,255,255,0.12); color: #fff; outline: none; }
   input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.4); }
   .tons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-  .tom { padding: 13px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 15px; }
-  .tom.ativa { border-color: #ffb703; background: rgba(255,183,3,0.18); font-weight: bold; }
+  .tom, .modo { padding: 13px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 15px; }
+  .tom.ativa, .modo.ativa { border-color: #ffb703; background: rgba(255,183,3,0.18); font-weight: bold; }
   .btnIA { width: 100%; margin-top: 26px; padding: 17px; font-size: 17px; font-weight: bold; border: none; border-radius: 14px; background: linear-gradient(90deg, #ff6d00, #ffb703); color: #141428; }
   .btnIA:disabled { opacity: 0.55; }
   #aviso { text-align: center; font-size: 13px; margin-top: 14px; opacity: 0.6; display: none; }
@@ -47,7 +47,15 @@
   <label>🔗 Link de afiliado</label>
   <input id="link" placeholder="Cole aqui seu link">
 
-  <label>🎭 Escolha o tom da mensagem</label>
+  <label>📍 Onde vai postar?</label>
+  <div class="tons">
+    <button class="modo ativa" data-modo="grupo">💬 Grupo de Zap</button>
+    <button class="modo" data-modo="status">⚡ Status</button>
+    <button class="modo" data-modo="instagram">📸 Instagram</button>
+    <button class="modo" data-modo="anuncio">🛒 Anúncio</button>
+  </div>
+
+  <label>🎭 E o tom da mensagem?</label>
   <div class="tons">
     <button class="tom ativa" data-tom="engracada">😄 Engraçada</button>
     <button class="tom" data-tom="profissional">💼 Profissional</button>
@@ -67,17 +75,27 @@
       <button id="btnZap">📲 WhatsApp</button>
     </div>
     <p id="okCopiado">✅ Copiado! Agora é só colar onde quiser.</p>
+    <p class="sub" style="margin-top:12px;">Não curtiu? Toca no 🤖 de novo pra outra versão!</p>
   </div>
 </div>
 
 <script>
 let tomAtivo = 'engracada';
+let modoAtivo = 'grupo';
 
 document.querySelectorAll('.tom').forEach(function (b) {
   b.addEventListener('click', function () {
     document.querySelectorAll('.tom').forEach(function (x) { x.classList.remove('ativa'); });
     b.classList.add('ativa');
     tomAtivo = b.dataset.tom;
+  });
+});
+
+document.querySelectorAll('.modo').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.modo').forEach(function (x) { x.classList.remove('ativa'); });
+    b.classList.add('ativa');
+    modoAtivo = b.dataset.modo;
   });
 });
 
@@ -107,7 +125,7 @@ document.getElementById('btnIA').addEventListener('click', async function () {
     var r = await fetch('/api/ia', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ produto: produto, preco: preco, loja: loja, link: link, tom: tomAtivo })
+      body: JSON.stringify({ produto: produto, preco: preco, loja: loja, link: link, tom: tomAtivo, modo: modoAtivo })
     });
     var d = await r.json();
     if (d.ok) {
