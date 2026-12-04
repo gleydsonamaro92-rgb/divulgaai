@@ -13,6 +13,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 
+const NAVEGADOR = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const CABECALHOS = { 'User-Agent': NAVEGADOR, 'Accept-Language': 'pt-BR,pt;q=0.9' };
+
 const DESCRICAO_TOM = {
   engracada: 'bem engracada e informal, com humor leve e emojis divertidos',
   profissional: 'profissional e elegante, focada em beneficios e confianca, com poucos emojis',
@@ -28,116 +31,80 @@ const DESCRICAO_MODO = {
   roteiro: 'um roteiro de video curto (tipo Short ou Reels) de 20 a 30 segundos para o produto, com gancho forte nos primeiros 3 segundos, uma linha por cena dizendo o que aparece na tela e o que se fala, terminando com uma chamada pra clicar no link'
 };
 
-const NAVEGADOR = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
+function formatarPreco(valor) {
+  const n = Number(valor);
+  if (!isFinite(n) || n <= 0) return '';
+  return 'R$ ' + n.toFixed(2).replace('.', ',');
+}
+
+function acharFotoNoHtml(html) {
+  if (!html) return '';
+  let m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+  if (!m) m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  if (!m) m = html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+  return m ? m[1].replace(/&amp;/g, '&') : '';
+}
+
+function acharTituloNoHtml(html) {
+  if (!html) return '';
+  let m = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+  if (!m) m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+  return m ? m[1].replace(/&amp;/g, '&') : '';
+}
+
+function acharPrecoNoHtml(html) {
+  if (!html) return '';
+  let m = html.match(/itemprop=["']price["'][^>]*content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i);
+  if (!m) m = html.match(/content=["']([0-9]+(?:\.[0-9]{1,2})?)["'][^>]*itemprop=["']price["']/i);
+  if (!m) m = html.match(/property=["']product:price:amount["'][^>]*content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i);
+  return m ? formatarPreco(m[1]) : '';
+}
+
+async function espiarPagina(link) {
+  try {
+    const r = await fetch(link, { redirect: 'follow', headers: CABECALHOS });
+    const urlFinal = r.url || link;
+    let html = '';
+    try { html = (await r.text()).substring(0, 400000); } catch (e) { }
+    return { urlFinal: urlFinal, html: html };
+  } catch (e) {
+    return { urlFinal: link, html: '' };
+  }
+}
+
+async function portaCatalogoML(id) {
+  try {
+    const r = await fetch('https://api.mercadolibre.com/products/' + id, { headers: CABECALHOS });
+    const d = await r.json();
+    if (!d || d.error) return null;
+    const titulo = d.display_name || d.name || '';
+    let preco = '';
+    let foto = '';
+    if (d.buy_box_winner && d.buy_box_winner.price) { preco = formatarPreco(d.buy_box_winner.price); }
+    if (d.photos && d.photos[0] && d.photos[0].url) { foto = String(d.photos[0].url).replace('http://', 'https://'); }
+    if (titulo || foto) { return { titulo: titulo, preco: preco, foto: foto }; }
+    return null;
+  } catch (e) { return null; }
+}
+
+async function portaItemML(id) {
+  try {
+    const r = await fetch('https://api.mercadolibre.com/items/' + id, { headers: CABECALHOS });
+    const d = await r.json();
+    if (!d || d.error || !d.title) return null;
+    let foto = '';
+    if (d.secure_thumbnail) { foto = d.secure_thumbnail; }
+    else if (d.thumbnail) { foto = String(d.thumbnail).replace('http://', 'https://'); }
+    else if (d.pictures && d.pictures[0] && d.pictures[0].url) { foto = d.pictures[0].url; }
+    return { titulo: d.title, preco: formatarPreco(d.price), foto: foto };
+  } catch (e) { return null; }
+}
 
 app.post('/api/produto', async (req, res) => {
   try {
     let link = String(req.body.link || '').trim();
-    if (!link) { return res.json({ ok: false, text: 'Cole um link!' }); }
-    if (link.indexOf('http') !== 0) { link = 'https://' + link; }
+    if (!link) { return res.json({ ok: false, text: 'Cole um link!'
 
-    let id = null;
-    try {
-      const r = await fetch(link, { redirect: 'follow', headers: NAVEGADOR });
-      const urlFinal = r.url || '';
-      const m1 = urlFinal.match(/MLB-?(\d{4,})/i);
-      if (m1) {
-        id = m1[1];
-      } else {
-        const corpo = await r.text();
-        const pedaco = corpo.substring(0, 300000);
-        const m2 = pedaco.match(/MLB-?(\d{4,})/i);
-        if (m2) { id = m2[1]; }
-      }
-    } catch (e) { }
+---
 
-    if (!id) {
-      return res.json({ ok: false, text: 'Não achei produto do Mercado Livre nesse link. (Serve pra link de produto do ML, inclusive link de afiliado. Magalu ainda precisa de print!)' });
-    }
-
-    const rApi = await fetch('https://api.mercadolibre.com/items/MLB' + id, { headers: NAVEGADOR });
-    const d = await rApi.json();
-
-    if (!d || d.error || !d.title) {
-      return res.json({ ok: false, text: 'O ML não me entregou esse produto agora. Tenta de novo!' });
-    }
-
-    let foto = '';
-    if (d.thumbnail) { foto = String(d.thumbnail).replace('http://', 'https://'); }
-    else if (d.pictures && d.pictures[0] && d.pictures[0].url) { foto = String(d.pictures[0].url).replace('http://', 'https://'); }
-
-    let preco = '';
-    if (d.price) {
-      const valor = Number(d.price).toFixed(2).replace('.', ',');
-      preco = d.currency_id === 'BRL' ? 'R$ ' + valor : valor;
-    }
-
-    res.json({ ok: true, titulo: d.title, preco: preco, foto: foto });
-  } catch (e) {
-    res.json({ ok: false, text: 'Erro: ' + e.message });
-  }
-});
-
-app.get('/api/env', (req, res) => {
-  const chave = (process.env.GEMINI_API_KEY || '').trim();
-  res.json({
-    chaveNoServidor: chave.length > 0,
-    formatoDaChave: chave.startsWith('AQ.') ? 'NOVO (AQ.' : (chave.startsWith('AIza') ? 'classico (AIza)' : 'desconhecido'),
-    tamanhoDaChave: chave.length
-  });
-});
-
-async function chamarModelo(modelo, chave, pedido) {
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
-    body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
-  });
-  const d = await r.json();
-  const texto = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0].text;
-  if (texto) return { ok: true, text: texto };
-  const lotado = r.status === 429 || r.status === 503 || (d && d.error && d.error.message && d.error.message.indexOf('high demand') !== -1);
-  return { ok: false, lotado: lotado, msg: d && d.error ? d.error.message : 'sem texto' };
-}
-
-app.post('/api/ia', async (req, res) => {
-  try {
-    const produto = req.body.produto;
-    const preco = req.body.preco;
-    const loja = req.body.loja;
-    const link = req.body.link;
-    const tom = req.body.tom || 'engracada';
-    const modo = req.body.modo || 'grupo';
-    if (!produto || !link) {
-      return res.json({ ok: false, text: 'Preencha produto e link!' });
-    }
-    const chave = (process.env.GEMINI_API_KEY || '').trim();
-    if (!chave) {
-      return res.json({ ok: false, text: 'Chave ausente no Render!' });
-    }
-    const descricaoTom = DESCRICAO_TOM[tom] || DESCRICAO_TOM.engracada;
-    const descricaoModo = DESCRICAO_MODO[modo] || DESCRICAO_MODO.grupo;
-    const pedido = 'Escreva em portugues brasileiro ' + descricaoModo + '. O tom deve ser ' + descricaoTom + '. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + link;
-
-    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
-
-    for (let rodada = 1; rodada <= 2; rodada++) {
-      let ficouLotado = false;
-      for (const m of modelos) {
-        const resultado = await chamarModelo(m, chave, pedido);
-        if (resultado.ok) {
-          return res.json({ ok: true, text: resultado.text });
-        }
-        if (resultado.lotado) { ficouLotado = true; }
-      }
-      if (rodada === 1 && ficouLotado) {
-        await dormir(6000);
-      }
-    }
-    res.json({ ok: false, text: 'O Google esta com a fila muito cheia agora. Tente de novo em alguns minutinhos!' });
-  } catch (e) {
-    res.json({ ok: false, text: 'Erro: ' + e.message });
-  }
-});
-
-app.listen(PORT, () => console.log('DivulgaAI v7 com detector de produto no ar!'));
+⚠️ **A resposta atingiu o limite de tamanho e parou aqui.** Envie **"continue"** que eu sigo exatamente de onde parei.
