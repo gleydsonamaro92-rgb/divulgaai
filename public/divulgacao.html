@@ -24,10 +24,19 @@
   .resultado.aberto { display: block; }
   #txt { min-height: 150px; resize: vertical; line-height: 1.5; background: rgba(0,0,0,0.25); }
   .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
-  #btnCopiar, #btnZap { padding: 15px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; }
-  #btnCopiar { background: #4cc9f0; color: #10314a; }
-  #btnZap { background: #25d366; color: #06331b; }
+  .btnAcao { padding: 15px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; }
+  .btnCop { background: #4cc9f0; color: #10314a; }
+  .btnZap { background: #25d366; color: #06331b; }
   #okCopiado { text-align: center; font-size: 13px; margin-top: 10px; color: #95d5b2; display: none; }
+  .pacote { margin-top: 36px; padding-top: 24px; border-top: 1px dashed rgba(255,255,255,0.25); }
+  .pacote h2 { font-size: 19px; margin-bottom: 4px; }
+  .dica { font-size: 12px; opacity: 0.55; margin-top: 6px; line-height: 1.5; }
+  #lista { min-height: 130px; resize: vertical; line-height: 1.6; }
+  #progresso { text-align: center; font-size: 14px; margin-top: 14px; opacity: 0.85; display: none; }
+  .cartao { margin-top: 16px; padding: 16px; border-radius: 16px; background: rgba(255,255,255,0.08); }
+  .cartao .num { font-size: 12px; opacity: 0.6; margin-bottom: 10px; }
+  .cartao textarea { min-height: 110px; resize: vertical; line-height: 1.5; background: rgba(0,0,0,0.25); }
+  #btnTodas { display: none; width: 100%; margin-top: 20px; padding: 16px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; background: #c77dff; color: #2a004a; }
 </style>
 </head>
 <body>
@@ -71,15 +80,43 @@
     <label>✨ Sua propaganda (pode editar antes de enviar!)</label>
     <textarea id="txt"></textarea>
     <div class="acoes">
-      <button id="btnCopiar">📋 Copiar</button>
-      <button id="btnZap">📲 WhatsApp</button>
+      <button id="btnCopiar" class="btnAcao btnCop">📋 Copiar</button>
+      <button id="btnZap" class="btnAcao btnZap">📲 WhatsApp</button>
     </div>
     <p id="okCopiado">✅ Copiado! Agora é só colar onde quiser.</p>
-    <p class="sub" style="margin-top:12px;">Não curtiu? Toca no 🤖 de novo pra outra versão!</p>
+  </div>
+
+  <div class="pacote">
+    <h2>📦 Pacote de produtos</h2>
+    <p class="dica">Um produto por linha. Formato: <b>Produto | Preço | Link</b> (preço opcional). Quer dizer a loja também? <b>Produto | Preço | Loja | Link</b>. Até 30 por vez!</p>
+    <label>Sua lista de produtos:</label>
+    <textarea id="lista" placeholder="Fone Bluetooth | R$ 49,90 | https://seulink1
+Air Fryer Mondial | R$ 129 | Magalu | https://seulink2
+Smartwatch X9 | https://seulink3"></textarea>
+    <button class="btnIA" id="btnPacote">📦 Gerar PACOTE</button>
+    <p id="progresso"></p>
+    <div id="cartoes"></div>
+    <button id="btnTodas">📋 Copiar TODAS as propagandas</button>
   </div>
 </div>
 
 <script>
+function pausa(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+async function copiarTexto(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    var t = document.createElement('textarea');
+    t.value = texto;
+    document.body.appendChild(t);
+    t.focus();
+    t.select();
+    document.execCommand('copy');
+    document.body.removeChild(t);
+  }
+}
+
 let tomAtivo = 'engracada';
 let modoAtivo = 'grupo';
 
@@ -99,19 +136,23 @@ document.querySelectorAll('.modo').forEach(function (b) {
   });
 });
 
+function mostrarErro(msg) {
+  var erro = document.getElementById('erro');
+  erro.textContent = msg;
+  erro.style.display = 'block';
+}
+
 document.getElementById('btnIA').addEventListener('click', async function () {
   var produto = document.getElementById('produto').value.trim();
   var preco = document.getElementById('preco').value.trim();
   var loja = document.getElementById('loja').value.trim();
   var link = document.getElementById('link').value.trim();
-  var erro = document.getElementById('erro');
   var bloco = document.getElementById('bloco');
   var aviso = document.getElementById('aviso');
-  erro.style.display = 'none';
+  document.getElementById('erro').style.display = 'none';
 
   if (!produto || !link) {
-    erro.textContent = '⚠️ Preencha pelo menos o produto e o link!';
-    erro.style.display = 'block';
+    mostrarErro('⚠️ Preencha pelo menos o produto e o link!');
     return;
   }
 
@@ -132,12 +173,10 @@ document.getElementById('btnIA').addEventListener('click', async function () {
       document.getElementById('txt').value = d.text;
       bloco.classList.add('aberto');
     } else {
-      erro.textContent = d.text;
-      erro.style.display = 'block';
+      mostrarErro(d.text);
     }
   } catch (e) {
-    erro.textContent = 'Erro de conexão. Tenta de novo!';
-    erro.style.display = 'block';
+    mostrarErro('Erro de conexão. Tenta de novo!');
   }
 
   botao.disabled = false;
@@ -146,15 +185,7 @@ document.getElementById('btnIA').addEventListener('click', async function () {
 });
 
 document.getElementById('btnCopiar').addEventListener('click', async function () {
-  var texto = document.getElementById('txt').value;
-  try {
-    await navigator.clipboard.writeText(texto);
-  } catch (e) {
-    var t = document.getElementById('txt');
-    t.focus();
-    t.select();
-    document.execCommand('copy');
-  }
+  await copiarTexto(document.getElementById('txt').value);
   document.getElementById('okCopiado').style.display = 'block';
   setTimeout(function () { document.getElementById('okCopiado').style.display = 'none'; }, 2500);
 });
@@ -162,6 +193,134 @@ document.getElementById('btnCopiar').addEventListener('click', async function ()
 document.getElementById('btnZap').addEventListener('click', function () {
   var texto = document.getElementById('txt').value;
   window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+});
+
+function montarListaPacote() {
+  var linhas = document.getElementById('lista').value.split('\n');
+  var itens = [];
+  var invalidas = 0;
+  for (var i = 0; i < linhas.length; i++) {
+    var linha = linhas[i].trim();
+    if (!linha) { continue; }
+    var partes = linha.split('|');
+    for (var j = 0; j < partes.length; j++) { partes[j] = partes[j].trim(); }
+    if (partes.length === 2) {
+      itens.push({ produto: partes[0], preco: '', loja: '', link: partes[1] });
+    } else if (partes.length === 3) {
+      itens.push({ produto: partes[0], preco: partes[1], loja: '', link: partes[2] });
+    } else if (partes.length === 4) {
+      itens.push({ produto: partes[0], preco: partes[1], loja: partes[2], link: partes[3] });
+    } else {
+      invalidas++;
+    }
+  }
+  return { itens: itens, invalidas: invalidas };
+}
+
+function criarCartao(numero, texto) {
+  var cartao = document.createElement('div');
+  cartao.className = 'cartao';
+
+  var num = document.createElement('div');
+  num.className = 'num';
+  num.textContent = 'Produto ' + numero + ' ✨';
+
+  var txt = document.createElement('textarea');
+  txt.value = texto;
+  txt.className = 'cartaoTxt';
+
+  var acoes = document.createElement('div');
+  acoes.className = 'acoes';
+
+  var bCop = document.createElement('button');
+  bCop.className = 'btnAcao btnCop';
+  bCop.textContent = '📋 Copiar';
+  bCop.addEventListener('click', async function () {
+    await copiarTexto(txt.value);
+    bCop.textContent = '✅ Copiado!';
+    setTimeout(function () { bCop.textContent = '📋 Copiar'; }, 2000);
+  });
+
+  var bZap = document.createElement('button');
+  bZap.className = 'btnAcao btnZap';
+  bZap.textContent = '📲 WhatsApp';
+  bZap.addEventListener('click', function () {
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt.value), '_blank');
+  });
+
+  acoes.appendChild(bCop);
+  acoes.appendChild(bZap);
+  cartao.appendChild(num);
+  cartao.appendChild(txt);
+  cartao.appendChild(acoes);
+  document.getElementById('cartoes').appendChild(cartao);
+}
+
+document.getElementById('btnPacote').addEventListener('click', async function () {
+  document.getElementById('erro').style.display = 'none';
+  var resultado = montarListaPacote();
+  var itens = resultado.itens;
+
+  if (itens.length === 0) {
+    mostrarErro('⚠️ Cole sua lista primeiro! Formato: Produto | Preço | Link');
+    return;
+  }
+  if (itens.length > 30) {
+    mostrarErro('⚠️ Maximum 30 produtos por vez! Sua lista tem ' + itens.length + '.');
+    return;
+  }
+  if (resultado.invalidas > 0) {
+    mostrarErro('⚠️ ' + resultado.invalidas + ' linha(s) inválida(s) foram ignoradas. Indo com as ' + itens.length + ' boas!');
+  }
+
+  var botao = this;
+  var progresso = document.getElementById('progresso');
+  var botaoTodas = document.getElementById('btnTodas');
+  botao.disabled = true;
+  botao.textContent = '⏳ Pacote correndo...';
+  progresso.style.display = 'block';
+  botaoTodas.style.display = 'none';
+  document.getElementById('cartoes').innerHTML = '';
+
+  var ok = 0;
+  var falhas = 0;
+
+  for (var n = 0; n < itens.length; n++) {
+    progresso.textContent = '⚡ Gerando ' + (n + 1) + ' de ' + itens.length + '...';
+    var item = itens[n];
+    var funcionou = false;
+    try {
+      var r = await fetch('/api/ia', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ produto: item.produto, preco: item.preco, loja: item.loja, link: item.link, tom: tomAtivo, modo: modoAtivo })
+      });
+      var d = await r.json();
+      if (d.ok) {
+        criarCartao(n + 1, d.text);
+        ok++;
+        funcionou = true;
+      }
+    } catch (e) { }
+    if (!funcionou) { falhas++; }
+    await pausa(700);
+  }
+
+  if (ok > 0) { botaoTodas.style.display = 'block'; }
+  progresso.textContent = '✅ Pronto! ' + ok + ' propagandas geradas' + (falhas > 0 ? ' | ' + falhas + ' falharam (toca de novo pra repetir as que faltaram!)' : '') + ' | ⏱️ Compartilhar seu dia de trabalho!';
+  botao.disabled = false;
+  botao.textContent = '📦 Gerar PACOTE';
+});
+
+document.getElementById('btnTodas').addEventListener('click', async function () {
+  var textos = [];
+  var areas = document.querySelectorAll('.cartaoTxt');
+  for (var i = 0; i < areas.length; i++) {
+    textos.push(areas[i].value);
+  }
+  await copiarTexto(textos.join('\n\n————————\n\n'));
+  document.getElementById('btnTodas').textContent = '✅ TODAS copiadas! Cola onde quiser!';
+  setTimeout(function () { document.getElementById('btnTodas').textContent = '📋 Copiar TODAS as propagandas'; }, 2500);
 });
 </script>
 </body>
