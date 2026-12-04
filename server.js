@@ -52,23 +52,23 @@ function formatarPreco(valor) {
 function acharFotoNoHtml(html) {
   if (!html) return '';
   let m = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
-  if (!m) m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  if (!m) m = html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+  if (!m) { m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i); }
+  if (!m) { m = html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i); }
   return m ? m[1].replace(/&amp;/g, '&') : '';
 }
 
 function acharTituloNoHtml(html) {
   if (!html) return '';
   let m = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
-  if (!m) m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i);
+  if (!m) { m = html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i); }
   return m ? m[1].replace(/&amp;/g, '&') : '';
 }
 
 function acharPrecoNoHtml(html) {
   if (!html) return '';
   let m = html.match(/itemprop=["']price["'][^>]*content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i);
-  if (!m) m = html.match(/content=["']([0-9]+(?:\.[0-9]{1,2})?)["'][^>]*itemprop=["']price["']/i);
-  if (!m) m = html.match(/property=["']product:price:amount["'][^>]*content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i);
+  if (!m) { m = html.match(/content=["']([0-9]+(?:\.[0-9]{1,2})?)["'][^>]*itemprop=["']price["']/i); }
+  if (!m) { m = html.match(/property=["']product:price:amount["'][^>]*content=["']([0-9]+(?:\.[0-9]{1,2})?)["']/i); }
   return m ? formatarPreco(m[1]) : '';
 }
 
@@ -223,14 +223,15 @@ app.post('/api/links', async (req, res) => {
     const nome = String(req.body.nome || '').trim() || 'Produto';
     if (!destino || destino.indexOf('http') !== 0) { return res.json({ ok: false, text: 'Cola um link de afiliado valido!' }); }
     const base = 'https://' + req.get('host');
-    if (destino.indexOf('/c/') !== -1 && destino.indexOf(String(req.get('host'))) !== -1) {
+    const hospedeiro = String(req.get('host') || '');
+    if (destino.indexOf('/c/') !== -1 && destino.indexOf(hospedeiro) !== -1) {
       return res.json({ ok: false, text: 'Esse ja e atalho rastreado! Cola o link de AFILIADO direto.' });
     }
     if (temCofre()) {
       const ja = await redis(['HGET', 'mapa', destino]);
       if (ja && ja.result) { return res.json({ ok: true, curto: base + '/c/' + ja.result, id: ja.result }); }
     } else {
-      for (const id in LINKS) { if (LINKS[id].destino === destino) { return res.json({ ok: true, curto: base + '/c/' + id, id: id }); } }
+      for (const id in LINKS) { if (LINKS[id] && LINKS[id].destino === destino) { return res.json({ ok: true, curto: base + '/c/' + id, id: id }); } }
     }
     const id = novoId();
     if (temCofre()) {
@@ -285,6 +286,7 @@ app.get('/api/links', async (req, res) => {
   }
 });
 
+// Procura se um link de afiliado JA tem atalho criado
 async function acharAtalho(destino, base) {
   try {
     if (temCofre()) {
@@ -293,8 +295,184 @@ async function acharAtalho(destino, base) {
     } else {
       for (const id in LINKS) { if (LINKS[id] && LINKS[id].destino === destino) { return base + '/c/' + id; } }
     }
-  } catch (e)
+  } catch (e) { }
+  return null;
+}
 
----
+// ===== ICONE DO APP (foguete desenhado pelo servidor!) =====
+function crc32tabela() {
+  const t = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) { c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); }
+    t[n] = c >>> 0;
+  }
+  return t;
+}
+const T32 = crc32tabela();
 
-⚠️ **A resposta atingiu o limite de tamanho e parou aqui.** Envie **"continue"** que eu sigo exatamente de onde parei.
+function crc32buf(b) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < b.length; i++) { c = T32[(c ^ b[i]) & 0xFF] ^ (c >>> 8); }
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function chunkPng(tipo, dados) {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(dados.length, 0);
+  const td = Buffer.concat([Buffer.from(tipo, 'ascii'), dados]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32buf(td), 0);
+  return Buffer.concat([len, td, crc]);
+}
+
+function misturar(a, b, f) {
+  return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
+}
+
+function lado(x1, y1, x2, y2, px, py) { return (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1); }
+
+function noTri(px, py, a, b, c) {
+  const d1 = lado(a[0], a[1], b[0], b[1], px, py);
+  const d2 = lado(b[0], b[1], c[0], c[1], px, py);
+  const d3 = lado(c[0], c[1], a[0], a[1], px, py);
+  const temNeg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+  const temPos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+  return !(temNeg && temPos);
+}
+
+function noCorpo(x, y) {
+  const cx = 90, topo = 46, r = 13, base = 104;
+  if (x < cx - r || x > cx + r || y < topo - r || y > base) return false;
+  if (y < topo + r) { return Math.hypot(x - cx, y - (topo + r)) <= r; }
+  return true;
+}
+
+function corPixel(x, y) {
+  let cor = misturar([123, 47, 247], [241, 7, 163], (x + y) / 360);
+  const d = Math.hypot(x - 24, y - 24) / 110;
+  if (d < 1) { cor = misturar(cor, [255, 255, 255], (1 - d) * 0.28); }
+  if (noTri(x, y, [83, 102], [97, 102], [90, 136])) { cor = [255, 140, 60]; }
+  if (noTri(x, y, [86, 102], [94, 102], [90, 126])) { cor = [255, 214, 84]; }
+  if (noTri(x, y, [77, 92], [57, 124], [77, 114])) { cor = [255, 255, 255]; }
+  if (noTri(x, y, [103, 92], [123, 124], [103, 114])) { cor = [255, 255, 255]; }
+  if (noCorpo(x, y)) { cor = [255, 255, 255]; }
+  if (Math.hypot(x - 90, y - 70) <= 9) { cor = [48, 43, 98]; }
+  return cor;
+}
+
+function gerarIcone() {
+  const W = 180, S = 2;
+  const raw = Buffer.alloc((W * 4 + 1) * W);
+  let p = 0;
+  for (let j = 0; j < W; j++) {
+    raw[p++] = 0;
+    for (let i = 0; i < W; i++) {
+      let r = 0, g = 0, b = 0;
+      for (let sy = 0; sy < S; sy++) {
+        for (let sx = 0; sx < S; sx++) {
+          const c = corPixel(i + (sx + 0.5) / S, j + (sy + 0.5) / S);
+          r += c[0]; g += c[1]; b += c[2];
+        }
+      }
+      raw[p++] = Math.round(r / (S * S));
+      raw[p++] = Math.round(g / (S * S));
+      raw[p++] = Math.round(b / (S * S));
+      raw[p++] = 255;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(W, 4);
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+    chunkPng('IHDR', ihdr),
+    chunkPng('IDAT', zlib.deflateSync(raw)),
+    chunkPng('IEND', Buffer.alloc(0))
+  ]);
+}
+
+app.get('/icon.png', (req, res) => {
+  res.set('Content-Type', 'image/png');
+  res.set('Cache-Control', 'public, max-age=604800');
+  res.send(gerarIcone());
+});
+
+// ===== CHECAR O COFRE =====
+app.get('/api/cofre', async (req, res) => {
+  if (!temCofre()) { return res.json({ ok: false, text: 'Cofre OFF - funciona do mesmo jeito, mas os cliques zeram quando o Render dorme.' }); }
+  try {
+    await redis(['SET', 'ping', 'ok']);
+    const r = await redis(['GET', 'ping']);
+    if (r && r.result === 'ok') { return res.json({ ok: true, text: 'Cofre Upstash funcionando perfeitamente!' }); }
+    res.json({ ok: false, text: 'Cofre respondeu estranho: ' + JSON.stringify(r).substring(0, 100) });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro ao falar com o cofre: ' + e.message });
+  }
+});
+
+app.get('/api/env', (req, res) => {
+  const chave = (process.env.GEMINI_API_KEY || '').trim();
+  res.json({
+    chaveNoServidor: chave.length > 0,
+    formatoDaChave: chave.startsWith('AQ.') ? 'NOVO (AQ.' : (chave.startsWith('AIza') ? 'classico (AIza)' : 'desconhecido'),
+    tamanhoDaChave: chave.length
+  });
+});
+
+async function chamarModelo(modelo, chave, pedido) {
+  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': chave },
+    body: JSON.stringify({ contents: [{ parts: [{ text: pedido }] }] })
+  });
+  const d = await r.json();
+  const texto = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0].text;
+  if (texto) return { ok: true, text: texto };
+  const lotado = r.status === 429 || r.status === 503 || (d && d.error && d.error.message && d.error.message.indexOf('high demand') !== -1);
+  return { ok: false, lotado: lotado, msg: d && d.error ? d.error.message : 'sem texto' };
+}
+
+app.post('/api/ia', async (req, res) => {
+  try {
+    const produto = req.body.produto;
+    const preco = req.body.preco;
+    const loja = req.body.loja;
+    const link = req.body.link;
+    const tom = req.body.tom || 'engracada';
+    const modo = req.body.modo || 'grupo';
+    if (!produto || !link) { return res.json({ ok: false, text: 'Preencha produto e link!' }); }
+    const chave = (process.env.GEMINI_API_KEY || '').trim();
+    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
+
+    // MAGICA v12: se o link ja tem atalho rastreado, troca sozinho!
+    let linkFinal = link;
+    try {
+      const base = 'https://' + req.get('host');
+      const at = await acharAtalho(link, base);
+      if (at) { linkFinal = at; }
+    } catch (e) { }
+
+    const descricaoTom = DESCRICAO_TOM[tom] || DESCRICAO_TOM.engracada;
+    const descricaoModo = DESCRICAO_MODO[modo] || DESCRICAO_MODO.grupo;
+    const pedido = 'Escreva em portugues brasileiro ' + descricaoModo + '. O tom deve ser ' + descricaoTom + '. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + linkFinal;
+    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
+    for (let rodada = 1; rodada <= 2; rodada++) {
+      let ficouLotado = false;
+      for (const m of modelos) {
+        const resultado = await chamarModelo(m, chave, pedido);
+        if (resultado.ok) {
+          return res.json({ ok: true, text: resultado.text, linkUsado: linkFinal, rastreado: linkFinal !== link });
+        }
+        if (resultado.lotado) { ficouLotado = true; }
+      }
+      if (rodada === 1 && ficouLotado) { await dormir(6000); }
+    }
+    res.json({ ok: false, text: 'O Google esta com a fila muito cheia agora. Tente de novo em alguns minutinhos!' });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+app.listen(PORT, () => console.log('DivulgaAI v12 - troca automatica de atalho no ar!'));
