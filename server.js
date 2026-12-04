@@ -5,10 +5,7 @@ const zlib = require('zlib');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'divulgacao.html'));
-});
-
+app.get('/', (req, res) => { res.sendFile(path.join(__dirname, 'public', 'divulgacao.html')); });
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -16,6 +13,20 @@ const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 
 const NAVEGADOR = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
 const CABECALHOS = { 'User-Agent': NAVEGADOR, 'Accept-Language': 'pt-BR,pt;q=0.9' };
+
+// ===== COFRE OPCIONAL (Upstash) =====
+function temCofre() {
+  return (process.env.UPSTASH_URL || '').trim().length > 0 && (process.env.UPSTASH_TOKEN || '').trim().length > 0;
+}
+async function redis(comando) {
+  const endereco = String(process.env.UPSTASH_URL).trim().replace(/\/+$/, '');
+  const r = await fetch(endereco + '/', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + process.env.UPSTASH_TOKEN, 'Content-Type': 'application/json' },
+    body: JSON.stringify(comando)
+  });
+  return await r.json();
+}
 
 const DESCRICAO_TOM = {
   engracada: 'bem engracada e informal, com humor leve e emojis divertidos',
@@ -68,9 +79,7 @@ async function espiarPagina(link) {
     let html = '';
     try { html = (await r.text()).substring(0, 400000); } catch (e) { }
     return { urlFinal: urlFinal, html: html };
-  } catch (e) {
-    return { urlFinal: link, html: '' };
-  }
+  } catch (e) { return { urlFinal: link, html: '' }; }
 }
 
 async function portaCatalogoML(id) {
@@ -170,24 +179,12 @@ async function pegarTendencias() {
   return termos;
 }
 
-app.get('/api/trends', async (req, res) => {
-  try {
-    const termos = await pegarTendencias();
-    if (termos.length === 0) { return res.json({ ok: false, text: 'O radar nao pegou nada agora.' }); }
-    res.json({ ok: true, fonte: 'radar', termos: termos.slice(0, 30) });
-  } catch (e) {
-    res.json({ ok: false, text: 'Erro: ' + e.message });
-  }
-});
-
 app.post('/api/radar', async (req, res) => {
   try {
     const chave = (process.env.GEMINI_API_KEY || '').trim();
     if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
     const tendencias = await pegarTendencias();
-    const momento = tendencias.length
-      ? ' As buscas em alta no Brasil agora incluem: ' + tendencias.join(', ') + '. Use isso como pista quando fizer sentido.'
-      : ' ';
+    const momento = tendencias.length ? ' As buscas em alta no Brasil agora incluem: ' + tendencias.join(', ') + '. Use isso como pista quando fizer sentido.' : ' ';
     const pedido = 'Voce e consultor de afiliados no Brasil, especialista em achar produtos que vendem forte.' + momento +
       ' Sugira 8 produtos concretos e bem especificos para divulgar hoje no Mercado Livre e na Magalu. ' +
       'Formato OBRIGATORIO: sem numeracao, cada produto em UMA linha exatamente assim: ' +
@@ -210,7 +207,7 @@ app.post('/api/radar', async (req, res) => {
   }
 });
 
-// ===== GLOBAL: LINKS DE CLIQUES =====
+// ===== ATALHOS RASTREADOS (cofre ou memoria) =====
 let LINKS = {};
 const ALFABETO = 'abcdefghjkmnpqrstuvwxyz23456789';
 
@@ -220,65 +217,84 @@ function novoId() {
   return s;
 }
 
-app.post('/api/links', (req, res) => {
+app.post('/api/links', async (req, res) => {
   try {
     let destino = String(req.body.destino || '').trim();
-    let nome = String(req.body.nome || '').trim();
+    const nome = String(req.body.nome || '').trim() || 'Produto';
     if (!destino || destino.indexOf('http') !== 0) { return res.json({ ok: false, text: 'Cola um link de afiliado valido!' }); }
+    const base = 'https://' + req.get('host');
+    if (destino.indexOf('/c/') !== -1 && destino.indexOf(String(req.get('host'))) !== -1) {
+      return res.json({ ok: false, text: 'Esse ja e atalho rastreado! Cola o link de AFILIADO direto.' });
+    }
+    if (temCofre()) {
+      const ja = await redis(['HGET', 'mapa', destino]);
+      if (ja && ja.result) { return res.json({ ok: true, curto: base + '/c/' + ja.result, id: ja.result }); }
+    } else {
+      for (const id in LINKS) { if (LINKS[id].destino === destino) { return res.json({ ok: true, curto: base + '/c/' + id, id: id }); } }
+    }
     const id = novoId();
-    const base = 'https://' + (req.get('host') || 'divulgaai-5.onrender.com');
-    LINKS[id] = { nome: nome || 'Produto', destino: destino, cliques: 0, criado: Date.now() };
+    if (temCofre()) {
+      await redis(['HSET', 'mapa', destino, id]);
+      await redis(['SET', 'l:c:' + id, destino]);
+      await redis(['SET', 'l:n:' + id, nome]);
+      await redis(['SET', 'l:k:' + id, '0']);
+    } else {
+      LINKS[id] = { nome: nome, destino: destino, cliques: 0, criado: Date.now() };
+    }
     res.json({ ok: true, curto: base + '/c/' + id, id: id });
   } catch (e) {
     res.json({ ok: false, text: 'Erro: ' + e.message });
   }
 });
 
-app.get('/c/:id', (req, res) => {
-  const l = LINKS[req.params.id];
-  if (l) { l.cliques++; return res.redirect(302, l.destino); }
-  res.status(404).send('Link nao encontrado.');
-});
-
-app.get('/api/links', (req, res) => {
-  res.json({ ok: true, links: LINKS });
-});
-
-// ===== ICONE DO APP (foguete desenhado pelo servidor!) =====
-function crc32tabela() {
-  const t = [];
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) { c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); }
-    t[n] = c >>> 0;
+app.get('/c/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    if (temCofre()) {
+      const alvo = await redis(['GET', 'l:c:' + id]);
+      if (!alvo || !alvo.result) { return res.status(404).send('Link nao encontrado.'); }
+      try { await redis(['INCR', 'l:k:' + id]); } catch (e2) { }
+      return res.redirect(302, alvo.result);
+    }
+    const l = LINKS[id];
+    if (l) { l.cliques++; return res.redirect(302, l.destino); }
+    res.status(404).send('Link nao encontrado.');
+  } catch (e) {
+    res.status(500).send('Erro.');
   }
-  return t;
-}
-const T32 = crc32tabela();
+});
 
-function crc32buf(b) {
-  let c = 0xFFFFFFFF;
-  for (let i = 0; i < b.length; i++) { c = T32[(c ^ b[i]) & 0xFF] ^ (c >>> 8); }
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
+app.get('/api/links', async (req, res) => {
+  try {
+    if (temCofre()) {
+      const ch = await redis(['KEYS', 'l:c:*']);
+      const lista = (ch && ch.result) ? ch.result : [];
+      const mapa = {};
+      for (const k of lista) {
+        const id = k.slice(4);
+        const d = await redis(['GET', k]);
+        const n = await redis(['GET', 'l:n:' + id]);
+        const c = await redis(['GET', 'l:k:' + id]);
+        mapa[id] = { nome: (n && n.result) || 'Produto', destino: (d && d.result) || '', cliques: Number((c && c.result) || 0) };
+      }
+      return res.json({ ok: true, links: mapa });
+    }
+    res.json({ ok: true, links: LINKS });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
 
-function chunkPng(tipo, dados) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(dados.length, 0);
-  const td = Buffer.concat([Buffer.from(tipo, 'ascii'), dados]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32buf(td), 0);
-  return Buffer.concat([len, td, crc]);
-}
+async function acharAtalho(destino, base) {
+  try {
+    if (temCofre()) {
+      const r = await redis(['HGET', 'mapa', destino]);
+      if (r && r.result) { return base + '/c/' + r.result; }
+    } else {
+      for (const id in LINKS) { if (LINKS[id] && LINKS[id].destino === destino) { return base + '/c/' + id; } }
+    }
+  } catch (e)
 
-function misturar(a, b, f) {
-  return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
-}
+---
 
-function lado(x1, y1, x2, y2, px, py) { return (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1); }
-
-function noTri(px, py, a, b, c) {
-  const d1 = lado(a[0], a[1], b[0], b[1], px, py);
-  const d2 = lado(b[0], b[1], c[0], c[1], px, py);
-  const d3 = lado(c[0], c[1], a[0], a[1], px, py);
-  const temNeg = (d1 < 0) ||
+⚠️ **A resposta atingiu o limite de tamanho e parou aqui.** Envie **"continue"** que eu sigo exatamente de onde parei.
