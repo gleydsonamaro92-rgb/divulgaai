@@ -104,7 +104,4 @@ app.post('/api/produto', async (req, res) => {
   try {
     let link = String(req.body.link || '').trim();
     if (!link) { return res.json({ ok: false, text: 'Cole um link!'
-
----
-
-⚠️ **A resposta atingiu o limite de tamanho e parou aqui.** Envie **"continue"** que eu sigo exatamente de onde parei.
+});
