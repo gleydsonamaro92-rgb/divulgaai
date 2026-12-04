@@ -213,4 +213,51 @@ app.post('/api/ia', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log('DivulgaAI v8 - Detetive de 3 Portas no ar!'));
+app.post('/api/radar', async (req, res) => {
+  try {
+    const chave = (process.env.GEMINI_API_KEY || '').trim();
+    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
+
+    let tendencias = [];
+    try {
+      const r = await fetch('https://trends.google.com/trending/rss?geo=BR', { headers: CABECALHOS });
+      const xml = await r.text();
+      const blocos = xml.split('<item>');
+      for (let i = 1; i < blocos.length && tendencias.length < 15; i++) {
+        const m = blocos[i].match(/<title>([\s\S]*?)<\/title>/);
+        if (m) { tendencias.push(m[1].replace(/&amp;/g, '&').replace(/<!\[CDATA\[|\]\]>/g, '').trim()); }
+      }
+    } catch (e) { }
+
+    const momento = tendencias.length
+      ? ' As buscas em alta no Brasil agora incluem: ' + tendencias.join(', ') + '. Use isso como pista quando fizer sentido. '
+      : ' ';
+
+    const pedido = 'Voce e consultor de afiliados no Brasil, especialista em achar produtos que vendem forte.' + momento +
+      'Sugira 8 produtos concretos e bem especificos para divulgar hoje no Mercado Livre e na Magalu ' +
+      '(pense em: fones, smartwatch, air fryer, caixa de som, cozinha, casa, fitness, tecnologia, moda, moda infantil, brinquedos da epoca). ' +
+      'Formato OBRIGATORIO: sem numeracao, cada produto em UMA linha exatamente assim: ' +
+      'Nome do produto | preco aproximado em reais | loja sugerida | motivo curto em menos de 8 palavras. ' +
+      'Nao invente marcas incertas, prefira generico e real (ex: Fone Bluetooth com cancelamento de ruido). ' +
+      'No final, escreva a palavra DICA: e diga em uma frase qual produto divulgar primeiro hoje e por que.';
+
+    const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
+
+    for (let rodada = 1; rodada <= 2; rodada++) {
+      let ficouLotado = false;
+      for (const m of modelos) {
+        const resultado = await chamarModelo(m, chave, pedido);
+        if (resultado.ok) {
+          return res.json({ ok: true, text: resultado.text });
+        }
+        if (resultado.lotado) { ficouLotado = true; }
+      }
+      if (rodada === 1 && ficouLotado) { await dormir(6000); }
+    }
+    res.json({ ok: false, text: 'O Google esta com a fila cheia agora. Tenta de novo em minutinhos!' });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
+
+app.listen(PORT, () => console.log('DivulgaAI v9 - Radar no ar!'));
