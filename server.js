@@ -4,16 +4,27 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'divulgacao.html'));
+});
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const dormir = (ms) => new Promise(r => setTimeout(r, ms));
 
 const DESCRICAO_TOM = {
-  engracada: 'bem engraçada e informal, com humor leve e emojis divertidos',
+  engracada: 'bem engracada e informal, com humor leve e emojis divertidos',
   profissional: 'profissional e elegante, focada em beneficios e confianca, com poucos emojis',
   urgencia: 'com sensacao de urgencia (oferta por tempo limitado, ultimas unidades), sem inventar informacoes falsas',
   emocional: 'emocional e calorosa, falando de como o produto melhora o dia a dia de quem compra'
+};
+
+const DESCRICAO_MODO = {
+  grupo: 'uma mensagem para postar num grupo de WhatsApp ou Telegram, direta, com linhas curtas e faceis de ler',
+  status: 'uma mensagem MUITO curta, de no maximo 3 linhas, para status do WhatsApp, com um gancho forte logo no comeco',
+  instagram: 'uma legenda de post de Instagram com emojis, terminando com 5 hashtags relevantes ao produto, tudo pronto pra copiar e colar',
+  anuncio: 'uma descricao mais completa, de 5 a 8 linhas, para anuncio de marketplace, destacando caracteristicas e beneficios do produto'
 };
 
 app.get('/api/env', (req, res) => {
@@ -45,6 +56,7 @@ app.post('/api/ia', async (req, res) => {
     const loja = req.body.loja;
     const link = req.body.link;
     const tom = req.body.tom || 'engracada';
+    const modo = req.body.modo || 'grupo';
     if (!produto || !link) {
       return res.json({ ok: false, text: 'Preencha produto e link!' });
     }
@@ -53,7 +65,8 @@ app.post('/api/ia', async (req, res) => {
       return res.json({ ok: false, text: 'Chave ausente no Render!' });
     }
     const descricaoTom = DESCRICAO_TOM[tom] || DESCRICAO_TOM.engracada;
-    const pedido = 'Escreva uma mensagem curta e animada de divulgacao de afiliado em portugues brasileiro, no tom ' + descricaoTom + '. Use poucos emojis e no maximo 5 linhas. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + link;
+    const descricaoModo = DESCRICAO_MODO[modo] || DESCRICAO_MODO.grupo;
+    const pedido = 'Escreva em portugues brasileiro ' + descricaoModo + '. O tom deve ser ' + descricaoTom + '. Produto: ' + produto + '. Preco: ' + (preco || 'nao informado') + '. Loja: ' + (loja || 'Mercado Livre') + '. Termine com o link em uma linha propria: ' + link;
 
     const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
 
@@ -76,4 +89,4 @@ app.post('/api/ia', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log('DivulgaAI v5 no ar!'));
+app.listen(PORT, () => console.log('DivulgaAI v6 com modos de post no ar!'));
