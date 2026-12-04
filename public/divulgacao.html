@@ -2,35 +2,149 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, mobile-web-app-capable">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DivulgaAI 🤖 - Gere propagandas com IA</title>
+<title>DivulgaAI 🚀</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, sans-serif; }
-  body { background: #111; color: #fff; padding: 12px; padding-bottom: 40px; }
-  h1 { font-size: 22px; text-align: center; padding: 8px; }
-  .box { background: #1e1e1e; border-radius: 14px; padding: 15px; margin: 10px 0; }
-  .box h2 { font-size: 16px; margin-bottom: 10px; }
-  input, textarea {
-    width: 100%; padding: 12px; border-radius: 10px; border: none;
-    font-size: 16px; margin-bottom: 10px; background: #2a2a2a; color: #fff;
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
+  body { background: linear-gradient(160deg, #141428, #1d2b4a); color: #fff; min-height: 100vh; padding: 30px 18px 70px; }
+  .container { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 32px; text-align: center; }
+  .sub { text-align: center; opacity: 0.65; margin: 6px 0 26px; font-size: 15px; }
+  label { display: block; font-size: 13px; margin: 16px 0 6px; opacity: 0.85; }
+  input, textarea { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 16px; background: rgba(255,255,255,0.12); color: #fff; outline: none; }
+  input::placeholder, textarea::placeholder { color: rgba(255,255,255,0.4); }
+  .tons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .tom { padding: 13px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 15px; }
+  .tom.ativa { border-color: #ffb703; background: rgba(255,183,3,0.18); font-weight: bold; }
+  .btnIA { width: 100%; margin-top: 26px; padding: 17px; font-size: 17px; font-weight: bold; border: none; border-radius: 14px; background: linear-gradient(90deg, #ff6d00, #ffb703); color: #141428; }
+  .btnIA:disabled { opacity: 0.55; }
+  #aviso { text-align: center; font-size: 13px; margin-top: 14px; opacity: 0.6; display: none; }
+  #erro { display: none; margin-top: 18px; padding: 14px; border-radius: 12px; background: rgba(255,80,80,0.15); color: #ffc9c9; font-size: 14px; text-align: center; }
+  .resultado { display: none; margin-top: 26px; padding: 20px; border-radius: 18px; background: rgba(255,255,255,0.08); }
+  .resultado.aberto { display: block; }
+  #txt { min-height: 150px; resize: vertical; line-height: 1.5; background: rgba(0,0,0,0.25); }
+  .acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #btnCopiar, #btnZap { padding: 15px; font-size: 15px; font-weight: bold; border: none; border-radius: 12px; }
+  #btnCopiar { background: #4cc9f0; color: #10314a; }
+  #btnZap { background: #25d366; color: #06331b; }
+  #okCopiado { text-align: center; font-size: 13px; margin-top: 10px; color: #95d5b2; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🚀 DivulgaAI</h1>
+  <p class="sub">Sua propaganda com IA em segundos</p>
+
+  <label>🏷️ Produto</label>
+  <input id="produto" placeholder="Ex: Fone Bluetooth Turbo">
+
+  <label>💰 Preço (opcional)</label>
+  <input id="preco" placeholder="Ex: R$ 49,90">
+
+  <label>🏬 Loja (opcional)</label>
+  <input id="loja" placeholder="Ex: Mercado Livre">
+
+  <label>🔗 Link de afiliado</label>
+  <input id="link" placeholder="Cole aqui seu link">
+
+  <label>🎭 Escolha o tom da mensagem</label>
+  <div class="tons">
+    <button class="tom ativa" data-tom="engracada">😄 Engraçada</button>
+    <button class="tom" data-tom="profissional">💼 Profissional</button>
+    <button class="tom" data-tom="urgencia">🔥 Urgência</button>
+    <button class="tom" data-tom="emocional">❤️ Emocional</button>
+  </div>
+
+  <button class="btnIA" id="btnIA">🤖 IA escrever pra mim</button>
+  <p id="aviso">🛏️ Servidor dormindo? O primeiro pedido pode levar ~1 minutinho...</p>
+  <p id="erro"></p>
+
+  <div class="resultado" id="bloco">
+    <label>✨ Sua propaganda (pode editar antes de enviar!)</label>
+    <textarea id="txt"></textarea>
+    <div class="acoes">
+      <button id="btnCopiar">📋 Copiar</button>
+      <button id="btnZap">📲 WhatsApp</button>
+    </div>
+    <p id="okCopiado">✅ Copiado! Agora é só colar onde quiser.</p>
+  </div>
+</div>
+
+<script>
+let tomAtivo = 'engracada';
+
+document.querySelectorAll('.tom').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.querySelectorAll('.tom').forEach(function (x) { x.classList.remove('ativa'); });
+    b.classList.add('ativa');
+    tomAtivo = b.dataset.tom;
+  });
+});
+
+document.getElementById('btnIA').addEventListener('click', async function () {
+  var produto = document.getElementById('produto').value.trim();
+  var preco = document.getElementById('preco').value.trim();
+  var loja = document.getElementById('loja').value.trim();
+  var link = document.getElementById('link').value.trim();
+  var erro = document.getElementById('erro');
+  var bloco = document.getElementById('bloco');
+  var aviso = document.getElementById('aviso');
+  erro.style.display = 'none';
+
+  if (!produto || !link) {
+    erro.textContent = '⚠️ Preencha pelo menos o produto e o link!';
+    erro.style.display = 'block';
+    return;
   }
-  button {
-    width: 100%; padding: 14px; border: none; border-radius: 10px;
-    font-size: 17px; font-weight: bold; cursor: pointer;
+
+  var botao = this;
+  botao.disabled = true;
+  botao.textContent = '🤖 Pensando...';
+  bloco.classList.remove('aberto');
+  aviso.style.display = 'block';
+
+  try {
+    var r = await fetch('/api/ia', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ produto: produto, preco: preco, loja: loja, link: link, tom: tomAtivo })
+    });
+    var d = await r.json();
+    if (d.ok) {
+      document.getElementById('txt').value = d.text;
+      bloco.classList.add('aberto');
+    } else {
+      erro.textContent = d.text;
+      erro.style.display = 'block';
+    }
+  } catch (e) {
+    erro.textContent = 'Erro de conexão. Tenta de novo!';
+    erro.style.display = 'block';
   }
-  #btnIA { background: #8b5cf6; color: #fff; }
-  #btnIA:disabled { opacity: 0.5; }
-  .resultado { white-space: pre-wrap; background: #0a0a0a; border: 1px solid #333; padding: 12px; border-radius: 10px; margin-top: 12px; display: none; }
-  .botoes { display: none; margin-top: 10px; }
-  .btn-zap { background: #25D366; color: #fff; margin-bottom: 8px; }
-  .btn-copy { background: #5865F2; color: #fff; margin-bottom: 10px;ARCHARIA }
-  !DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-💣>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Divulga<TokenizeE>```html
-<!DOCTYPE html>
-<html lang="pt-BS">
-...
+
+  botao.disabled = false;
+  botao.textContent = '🤖 IA escrever pra mim';
+  aviso.style.display = 'none';
+});
+
+document.getElementById('btnCopiar').addEventListener('click', async function () {
+  var texto = document.getElementById('txt').value;
+  try {
+    await navigator.clipboard.writeText(texto);
+  } catch (e) {
+    var t = document.getElementById('txt');
+    t.focus();
+    t.select();
+    document.execCommand('copy');
+  }
+  document.getElementById('okCopiado').style.display = 'block';
+  setTimeout(function () { document.getElementById('okCopiado').style.display = 'none'; }, 2500);
+});
+
+document.getElementById('btnZap').addEventListener('click', function () {
+  var texto = document.getElementById('txt').value;
+  window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+});
+</script>
+</body>
+</html>
