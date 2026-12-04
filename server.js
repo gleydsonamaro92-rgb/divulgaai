@@ -24,8 +24,59 @@ const DESCRICAO_MODO = {
   grupo: 'uma mensagem para postar num grupo de WhatsApp ou Telegram, direta, com linhas curtas e faceis de ler',
   status: 'uma mensagem MUITO curta, de no maximo 3 linhas, para status do WhatsApp, com um gancho forte logo no comeco',
   instagram: 'uma legenda de post de Instagram com emojis, terminando com 5 hashtags relevantes ao produto, tudo pronto pra copiar e colar',
-  anuncio: 'uma descricao mais completa, de 5 a 8 linhas, para anuncio de marketplace, destacando caracteristicas e beneficios do produto'
+  anuncio: 'uma descricao mais completa, de 5 a 8 linhas, para anuncio de marketplace, destacando caracteristicas e beneficios do produto',
+  roteiro: 'um roteiro de video curto (tipo Short ou Reels) de 20 a 30 segundos para o produto, com gancho forte nos primeiros 3 segundos, uma linha por cena dizendo o que aparece na tela e o que se fala, terminando com uma chamada pra clicar no link'
 };
+
+const NAVEGADOR = { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
+
+app.post('/api/produto', async (req, res) => {
+  try {
+    let link = String(req.body.link || '').trim();
+    if (!link) { return res.json({ ok: false, text: 'Cole um link!' }); }
+    if (link.indexOf('http') !== 0) { link = 'https://' + link; }
+
+    let id = null;
+    try {
+      const r = await fetch(link, { redirect: 'follow', headers: NAVEGADOR });
+      const urlFinal = r.url || '';
+      const m1 = urlFinal.match(/MLB-?(\d{4,})/i);
+      if (m1) {
+        id = m1[1];
+      } else {
+        const corpo = await r.text();
+        const pedaco = corpo.substring(0, 300000);
+        const m2 = pedaco.match(/MLB-?(\d{4,})/i);
+        if (m2) { id = m2[1]; }
+      }
+    } catch (e) { }
+
+    if (!id) {
+      return res.json({ ok: false, text: 'Não achei produto do Mercado Livre nesse link. (Serve pra link de produto do ML, inclusive link de afiliado. Magalu ainda precisa de print!)' });
+    }
+
+    const rApi = await fetch('https://api.mercadolibre.com/items/MLB' + id, { headers: NAVEGADOR });
+    const d = await rApi.json();
+
+    if (!d || d.error || !d.title) {
+      return res.json({ ok: false, text: 'O ML não me entregou esse produto agora. Tenta de novo!' });
+    }
+
+    let foto = '';
+    if (d.thumbnail) { foto = String(d.thumbnail).replace('http://', 'https://'); }
+    else if (d.pictures && d.pictures[0] && d.pictures[0].url) { foto = String(d.pictures[0].url).replace('http://', 'https://'); }
+
+    let preco = '';
+    if (d.price) {
+      const valor = Number(d.price).toFixed(2).replace('.', ',');
+      preco = d.currency_id === 'BRL' ? 'R$ ' + valor : valor;
+    }
+
+    res.json({ ok: true, titulo: d.title, preco: preco, foto: foto });
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
 
 app.get('/api/env', (req, res) => {
   const chave = (process.env.GEMINI_API_KEY || '').trim();
@@ -89,4 +140,4 @@ app.post('/api/ia', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log('DivulgaAI v6 com modos de post no ar!'));
+app.listen(PORT, () => console.log('DivulgaAI v7 com detector de produto no ar!'));
