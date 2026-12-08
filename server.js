@@ -474,5 +474,33 @@ app.post('/api/ia', async (req, res) => {
     res.json({ ok: false, text: 'Erro: ' + e.message });
   }
 });
+// ===== v13: pedido genérico pra IA (reaproveita o que já existe) =====
+async function pedirIA(chave, pedido) {
+  const modelos = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash-lite', 'gemini-flash-lite-latest'];
+  for (let rodada = 1; rodada <= 2; rodada++) {
+    let lotado = false;
+    for (const m of modelos) {
+      const r = await chamarModelo(m, chave, pedido);
+      if (r.ok) { return { ok: true, text: r.text }; }
+      if (r.lotado) { lotado = true; }
+    }
+    if (rodada === 1 && lotado) { await dormir(6000); }
+  }
+  return { ok: false, text: 'O Google esta com a fila cheia agora. Tenta de novo em alguns minutinhos!' };
+}
 
+// ===== v13: vitrine do dia (pra status/stories do fim do pacote) =====
+app.post('/api/vitrine', async (req, res) => {
+  try {
+    const nomes = (Array.isArray(req.body.nomes) ? req.body.nomes : []).map(n => String(n || '').trim()).filter(Boolean).slice(0, 3);
+    if (!nomes.length) { return res.json({ ok: false, text: 'Sem produtos pra vitrine!' }); }
+    const chave = (process.env.GEMINI_API_KEY || '').trim();
+    if (!chave) { return res.json({ ok: false, text: 'Chave ausente no Render!' }); }
+    const pedido = 'Voce escreve posts pra uma loja de achados no WhatsApp. Escreva em portugues brasileiro uma mensagem curta, de no maximo 8 linhas, para status/stories do WhatsApp, animada e com emojis, apresentando os produtos do dia: ' + nomes.join('; ') + '. Nao invente precos. Termine convidando a pessoa a mandar mensagem pra receber os links.';
+    const r = await pedirIA(chave, pedido);
+    return res.json(r);
+  } catch (e) {
+    res.json({ ok: false, text: 'Erro: ' + e.message });
+  }
+});
 app.listen(PORT, () => console.log('DivulgaAI v12 - troca automatica de atalho no ar!'));
