@@ -42,43 +42,38 @@ textarea{min-height:110px;resize:vertical}
 <div class="wrap">
 <h1>🚀 DivulgaAI</h1>
 <div class="sub">Propaganda boa, na hora, no teu bolso</div>
-<nav>
+<label>🔐 Senha do app</label>
+<input id="senha" type="password" placeholder="A mesma do API_TOKEN no Render" autocomplete="current-password">
+<div class="mini" style="margin-top:4px">Fica salva só neste aparelho.</div>
+<nav style="margin-top:12px">
 <button class="on" data-v="Normal" onclick="aba('Normal')">✍️ Gerar</button>
 <button data-v="Pacote" onclick="aba('Pacote')">📦 Turbo</button>
 <button data-v="Atalhos" onclick="aba('Atalhos')">🔗 Atalhos</button>
 <button data-v="Radar" onclick="aba('Radar')">📡 Radar</button>
 <button data-v="Hist" onclick="aba('Hist')">📚 Histórico</button>
 </nav>
-
 <section class="box on" id="boxNormal">
-<label>Produto</label>
-<input id="nProduto" placeholder="Ex: Air fryer 5L digital">
-<label>Preço</label>
-<input id="nPreco" placeholder="Ex: 249,90">
-<label>Loja</label>
-<input id="nLoja" placeholder="Mercado Livre / Magalu">
-<label>Link de afiliado (o verdadeiro, do painel!)</label>
-<input id="nLink" placeholder="https://..." inputmode="url">
-<label>Tom da propaganda</label>
-<div class="chips" id="tomN"></div>
-<label>Formato</label>
-<div class="chips" id="modoN"></div>
+<label>Produto</label><input id="nProduto" placeholder="Ex: Air fryer 5L digital">
+<label>Preço</label><input id="nPreco" placeholder="Ex: 249,90">
+<label>Loja</label><input id="nLoja" placeholder="Mercado Livre / Magalu">
+<label>Link de afiliado (o verdadeiro, do painel!)</label><input id="nLink" placeholder="https://..." inputmode="url">
+<label>Tom da propaganda</label><div class="chips" id="tomN"></div>
+<label>Formato</label><div class="chips" id="modoN"></div>
+<label>Onde vai postar? (o atalho conta os cliques desse canal)</label><div class="chips" id="canalN"></div>
 <button class="btn g" id="bGerar" onclick="gerar()">🤖 Gerar propaganda</button>
 <button class="btn m" id="bAtalho" onclick="criarAtalho()">🔗 Criar link rastreado</button>
-<div class="mini" style="margin-top:6px">Cria o atalho UMA vez — a partir daí toda propaganda sai com ele sozinha!</div>
+<div class="mini" style="margin-top:6px">Um atalho pra cada canal — assim você sabe se o clique veio do grupo, do Insta, do YouTube...</div>
 <div id="rAtalho" class="res" style="display:none"></div>
 <div id="rNormal" class="res" style="display:none"></div>
 <button class="btn g" id="bCopiar" style="display:none" onclick="copiarTexto(document.getElementById('rNormal').innerText,this)">📋 Copiar propaganda</button>
 </section>
-
 <section class="box" id="boxPacote">
 <label>Cola até 30 produtos — um por linha</label>
 <div class="mini">Formato: Produto | preço | loja | link de afiliado (ou só: Produto | preço | link)</div>
-<textarea id="tPacote" placeholder="Air fryer 5L | 249,90 | Mercado Livre | https://...&#10;Mouse gamer | 59,90 | Magalu | https://..."></textarea>
-<label>Tom</label>
-<div class="chips" id="tomP"></div>
-<label>Formato</label>
-<div class="chips" id="modoP"></div>
+<textarea id="tPacote" placeholder="Air fryer 5L | 249,90 | Mercado Livre | https://..."></textarea>
+<label>Tom</label><div class="chips" id="tomP"></div>
+<label>Formato</label><div class="chips" id="modoP"></div>
+<label>Onde vai postar? (cliques contados por canal)</label><div class="chips" id="canalP"></div>
 <button class="btn" id="bPacote" onclick="pacote()">⚡ Gerar pacote turbo</button>
 <div class="progresso" id="pBarra"><div class="dentro" id="pDentro">0%</div></div>
 <div class="statuspacote" id="pStatus"></div>
@@ -90,82 +85,89 @@ textarea{min-height:110px;resize:vertical}
 </div>
 <div class="mini" style="margin-top:8px">🪄 Cada link vira atalho rastreado sozinho, um por um, com progresso ao vivo!</div>
 </section>
-
 <section class="box" id="boxAtalhos">
 <button class="btn m" onclick="carregaLinks()">🔄 Atualizar</button>
 <div id="listaLinks"></div>
-<div class="mini" style="margin-top:8px">Testa o cofre aqui: <a style="color:#c9b8ff" href="/api/cofre">/api/cofre</a></div>
+<button class="btn m" onclick="testaCofre()">🧪 Testar o cofre</button>
+<div id="rCofre" class="res" style="display:none"></div>
 </section>
-
 <section class="box" id="boxRadar">
 <button class="btn" id="bRadar" onclick="radar()">📡 Buscar tendências</button>
 <div class="mini" style="margin-top:6px">A IA espiona o que o Brasil tá buscando agora e sugere 8 produtos com dica de onde começar!</div>
 <div class="res" id="rRadar" style="display:none"></div>
 <button class="btn g" id="bCopiarRadar" style="display:none" onclick="copiarTexto(document.getElementById('rRadar').innerText,this)">📋 Copiar tudo</button>
 </section>
-
 <section class="box" id="boxHist">
 <button class="btn m" onclick="limpaHist()">🗑️ Limpar tudo</button>
 <div id="histRes"></div>
 </section>
 </div>
-
 <script>
 const TOMS=[['engracada','😄 Engraçada'],['profissional','💼 Profissional'],['urgencia','🔥 Urgência'],['emocional','❤️ Emocional']];
 const MODOS=[['grupo','💬 Grupo'],['status','⚡ Status'],['instagram','📸 Insta'],['anuncio','🛒 Anúncio'],['roteiro','🎬 Reels']];
-let CFG={tomN:'engracada',modoN:'grupo',tomP:'engracada',modoP:'grupo'};
-let PAC=[];
-window.HISTOR=[];
+const CANAIS=[['grupo','💬 Grupo'],['status','⚡ Status'],['instagram','📸 Instagram'],['youtube','▶️ YouTube'],['tiktok','🎵 TikTok'],['anuncio','💰 Anúncio pago']];
+const ROTULO_CANAL={grupo:'💬 Grupo',status:'⚡ Status',instagram:'📸 Instagram',youtube:'▶️ YouTube',tiktok:'🎵 TikTok',anuncio:'💰 Anúncio pago',geral:'🔗 Geral'};
+let CFG={tomN:'engracada',modoN:'grupo',canalN:'grupo',tomP:'engracada',modoP:'grupo',canalP:'grupo'};
+let PAC=[];window.HISTOR=[];
 function $(id){return document.getElementById(id);}
-function montarChips(id,arr){const d=$(id);d.innerHTML=arr.map(a=>'<button type="button" class="chip" data-v="'+a[0]+'" onclick="pick(this)">'+a[1]+'</button>').join('');}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function montarChips(id,arr){$(id).innerHTML=arr.map(a=>'<button type="button" class="chip'+(CFG[id]===a[0]?' on':'')+'" data-v="'+a[0]+'" onclick="pick(this)">'+a[1]+'</button>').join('');}
 function pick(btn){[...btn.parentElement.children].forEach(x=>x.classList.remove('on'));btn.classList.add('on');CFG[btn.parentElement.id]=btn.dataset.v;}
 function aba(a){document.querySelectorAll('.box').forEach(b=>b.classList.toggle('on',b.id==='box'+a));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===a));if(a==='Atalhos')carregaLinks();if(a==='Hist')verHist();}
-async function api(u,d){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d||{})});return r.json();}
+function cabecalhos(){return {'Content-Type':'application/json','Authorization':$('senha').value.trim()};}
+async function api(u,d){const r=await fetch(u,{method:'POST',headers:cabecalhos(),body:JSON.stringify(d||{})});return r.json();}
+async function apiGet(u){const r=await fetch(u,{headers:cabecalhos()});return r.json();}
 function copiarTexto(t,btn){const f=()=>{if(btn){const o=btn.textContent;btn.textContent='✅ Copiado!';setTimeout(()=>{btn.textContent=o;},1500);}};try{navigator.clipboard.writeText(t).then(f,f);}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();f();}}
 function salveHist(nome,texto){try{let h=JSON.parse(localStorage.getItem('hist2')||'[]');h.unshift({n:nome,t:texto,d:new Date().toLocaleDateString('pt-BR')});localStorage.setItem('hist2',JSON.stringify(h.slice(0,30)));}catch(e){}}
-montarChips('tomN',TOMS);montarChips('modoN',MODOS);montarChips('tomP',TOMS);montarChips('modoP',MODOS);
-
+montarChips('tomN',TOMS);montarChips('modoN',MODOS);montarChips('canalN',CANAIS);montarChips('tomP',TOMS);montarChips('modoP',MODOS);montarChips('canalP',CANAIS);
+try{$('senha').value=localStorage.getItem('divulgaSenha')||'';}catch(e){}
+$('senha').addEventListener('input',function(){try{localStorage.setItem('divulgaSenha',this.value.trim());}catch(e){}});
 async function gerar(){
 const produto=$('nProduto').value.trim(),preco=$('nPreco').value.trim(),loja=$('nLoja').value.trim(),link=$('nLink').value.trim();
 if(!produto||!link){alert('Preenche o produto e o link de afiliado!');return;}
 $('bGerar').disabled=true;$('bGerar').textContent='🤖 Pensando...';
 $('rNormal').style.display='block';$('rNormal').className='res';$('rNormal').textContent='Gerando propaganda...';
 try{
-const r=await api('/api/ia',{produto:produto,preco:preco,loja:loja,link:link,tom:CFG.tomN,modo:CFG.modoN});
+const r=await api('/api/ia',{produto,preco,loja,link,tom:CFG.tomN,modo:CFG.modoN,canal:CFG.canalN});
 if(r.ok){
 $('rNormal').textContent=r.text;salveHist(produto,r.text);$('bCopiar').style.display='block';
 if(!$('nAviso')){const a=document.createElement('div');a.id='nAviso';a.className='mini';a.style.marginTop='6px';$('rNormal').insertAdjacentElement('afterend',a);}
-$('nAviso').textContent=r.rastreado?'🪄 Saiu com atalho rastreado — os cliques já tão contando!':'';
+$('nAviso').textContent=r.rastreado?'🪄 Saiu com atalho de '+(ROTULO_CANAL[r.canal]||r.canal||'canal')+' — os cliques desse canal já tão contando!':'';
 }else{$('rNormal').className='res erro';$('rNormal').textContent='❌ '+r.text;$('bCopiar').style.display='none';}
 }catch(e){$('rNormal').className='res erro';$('rNormal').textContent='❌ Erro: '+e.message;}
 $('bGerar').disabled=false;$('bGerar').textContent='🤖 Gerar propaganda';
 }
-
 async function criarAtalho(){
 const link=$('nLink').value.trim(),nome=$('nProduto').value.trim()||'Produto';
 if(!link){alert('Cola o link de afiliado primeiro!');return;}
 $('bAtalho').disabled=true;$('bAtalho').textContent='🔗 Criando...';
 $('rAtalho').style.display='block';$('rAtalho').className='res';$('rAtalho').textContent='Criando atalho rastreado...';
 try{
-const r=await api('/api/links',{destino:link,nome:nome});
-if(r.ok){$('rAtalho').textContent='✅ Atalho pronto (cliques contando):\n'+r.curto+'\n\nA partir de agora, toda propaganda desse link sai com esse atalho SOZINHA!';}
+const r=await api('/api/links',{destino:link,nome,canal:CFG.canalN});
+if(r.ok){$('rAtalho').textContent='✅ Atalho de '+(ROTULO_CANAL[r.canal]||r.canal)+' pronto (cliques contando):\n'+r.curto+'\n\nUsa ESSE link só nesse canal — pra outro canal, troca o chip acima e cria outro atalho do mesmo produto.';}
 else{$('rAtalho').className='res erro';$('rAtalho').textContent='❌ '+r.text;}
 }catch(e){$('rAtalho').className='res erro';$('rAtalho').textContent='❌ Erro: '+e.message;}
 $('bAtalho').disabled=false;$('bAtalho').textContent='🔗 Criar link rastreado';
 }
-
 async function carregaLinks(){
 $('listaLinks').innerHTML='<div class="mini">Carregando...</div>';
 try{
-const r=await(await fetch('/api/links')).json();
-if(!r.ok){$('listaLinks').innerHTML='<div class="mini erro">❌ '+r.text+'</div>';return;}
+const r=await apiGet('/api/links');
+if(!r.ok){$('listaLinks').innerHTML='<div class="mini erro">❌ '+esc(r.text)+'</div>';return;}
 const ids=Object.keys(r.links||{});
 if(!ids.length){$('listaLinks').innerHTML='<div class="mini">Nenhum atalho ainda — cria o primeiro na aba ✍️ Gerar!</div>';return;}
-$('listaLinks').innerHTML=ids.map(id=>{const l=r.links[id];
-return '<div class="linkrow"><b>'+(l.nome||'Produto')+'</b><br><span class="mini">'+location.origin+'/c/'+id+'</span><br>👁️ <span style="color:#00e676">'+(l.cliques||0)+' cliques</span><div class="brow"><button class="btn m" onclick="copiarTexto(location.origin+\'/c/'+id+'\',this)">📋 Copiar atalho</button></div></div>';}).join('');
-}catch(e){$('listaLinks').innerHTML='<div class="mini erro">❌ Erro: '+e.message+'</div>';}
+ids.sort((a,b)=>(r.links[b].cliques||0)-(r.links[a].cliques||0));
+const porCanal={};ids.forEach(id=>{const l=r.links[id];const c=l.canal||'geral';porCanal[c]=(porCanal[c]||0)+(l.cliques||0);});
+const resumo=Object.keys(porCanal).sort((a,b)=>porCanal[b]-porCanal[a]).map(c=>(ROTULO_CANAL[c]||c)+': <b style="color:#00e676">'+porCanal[c]+'</b>').join(' &nbsp;·&nbsp; ');
+$('listaLinks').innerHTML='<div class="res" style="margin-bottom:8px">🏆 Cliques por canal<br>'+resumo+'</div>'+ids.map(id=>{const l=r.links[id];
+return '<div class="linkrow"><b>'+esc(l.nome||'Produto')+'</b> <span class="mini">'+esc(ROTULO_CANAL[l.canal]||l.canal||'Geral')+'</span><br><span class="mini">'+esc(location.origin+'/c/'+id)+'</span><br>👁️ <span style="color:#00e676">'+(l.cliques||0)+' cliques</span><div class="brow"><button class="btn m" onclick="copiarTexto(location.origin+\'/c/'+esc(id)+'\',this)">📋 Copiar atalho</button></div></div>';}).join('');
+}catch(e){$('listaLinks').innerHTML='<div class="mini erro">❌ Erro: '+esc(e.message)+'</div>';}
 }
-
+async function testaCofre(){
+$('rCofre').style.display='block';$('rCofre').className='res';$('rCofre').textContent='Testando...';
+try{const r=await apiGet('/api/cofre');$('rCofre').textContent=(r.ok?'✅ ':'ℹ️ ')+r.text;}
+catch(e){$('rCofre').className='res erro';$('rCofre').textContent='❌ Erro: '+e.message;}
+}
 function parseLinhas(txt){
 return txt.split('\n').map(l=>l.trim()).filter(l=>l&&l.indexOf('|')!==-1).map(l=>{
 const p=l.split('|').map(s=>s.trim());
@@ -175,7 +177,6 @@ else if(p.length===3){o.produto=p[0];o.preco=p[1];o.link=p[2];}
 else{o.produto=p[0];o.link=p[1];}
 return o;}).filter(x=>x.produto&&x.link).slice(0,30);
 }
-
 async function pacote(){
 const lista=parseLinhas($('tPacote').value);
 if(!lista.length){alert('Cola em cada linha: Produto | preço | loja | link de afiliado');return;}
@@ -183,19 +184,15 @@ $('bPacote').disabled=true;$('bPacote').textContent='⚡ Gerando pacote...';
 $('pBarra').style.display='block';$('pacRes').innerHTML='';PAC=[];$('vitrineTxt').style.display='none';$('bCopTudo').style.display='none';$('bCopVit').style.display='none';
 const total=lista.length;
 for(let i=0;i<total;i++){
-const it=lista[i];
-const pct=Math.round((i/total)*100);
+const it=lista[i];const pct=Math.round((i/total)*100);
 $('pDentro').style.width=pct+'%';$('pDentro').textContent=pct+'%';
 $('pStatus').textContent='Produto '+(i+1)+' de '+total+': '+it.produto.substring(0,34)+'...';
 let txt='';
-try{
-const r=await api('/api/ia',{produto:it.produto,preco:it.preco,loja:it.loja,link:it.link,tom:CFG.tomP,modo:CFG.modoP});
-if(r.ok){txt=r.text;}else{txt='❌ '+r.text;}
-}catch(e){txt='❌ Erro: '+e.message;}
-PAC.push({produto:it.produto,txt:txt});
+try{const r=await api('/api/ia',{produto:it.produto,preco:it.preco,loja:it.loja,link:it.link,tom:CFG.tomP,modo:CFG.modoP,canal:CFG.canalP});txt=r.ok?r.text:'❌ '+r.text;}
+catch(e){txt='❌ Erro: '+e.message;}
+PAC.push({produto:it.produto,txt});
 const div=document.createElement('div');div.className='res';div.style.marginTop='10px';
-div.textContent='【'+(i+1)+'】'+it.produto+'\n\n'+txt;
-$('pacRes').appendChild(div);
+div.textContent='【'+(i+1)+'】'+it.produto+'\n\n'+txt;$('pacRes').appendChild(div);
 }
 $('pDentro').style.width='100%';$('pDentro').textContent='100% ✅';
 $('pStatus').textContent='🎉 Pacote pronto: '+PAC.length+' propagandas geradas!';
@@ -207,9 +204,7 @@ if(r.ok){$('vTxt').textContent=r.text;$('vitrineTxt').style.display='block';$('b
 }catch(e){}
 $('bPacote').disabled=false;$('bPacote').textContent='⚡ Gerar pacote turbo';
 }
-
 function copiarTudoPac(){copiarTexto(PAC.map(p=>p.txt).join('\n\n————————\n\n'),$('bCopTudo'));}
-
 async function radar(){
 $('bRadar').disabled=true;$('bRadar').textContent='📡 Espiando o mercado...';
 $('rRadar').style.display='block';$('rRadar').className='res';$('rRadar').textContent='Consultando o que o Brasil tá buscando agora...';
@@ -220,14 +215,12 @@ else{$('rRadar').className='res erro';$('rRadar').textContent='❌ '+r.text;$('b
 }catch(e){$('rRadar').className='res erro';$('rRadar').textContent='❌ Erro: '+e.message;}
 $('bRadar').disabled=false;$('bRadar').textContent='📡 Buscar tendências';
 }
-
 function verHist(){
 let h=[];try{h=JSON.parse(localStorage.getItem('hist2')||'[]');}catch(e){}
 window.HISTOR=h;
 if(!h.length){$('histRes').innerHTML='<div class="mini">Nada aqui ainda — gera tua primeira propaganda!</div>';return;}
-$('histRes').innerHTML=h.map((x,i)=>'<div class="linkrow"><b>'+x.n+'</b> <span class="mini">'+x.d+'</span><div class="brow"><button class="btn m" onclick="alert(HISTOR['+i+'].t)">👁️ Ver</button><button class="btn m" onclick="copiarTexto(HISTOR['+i+'].t,this)">📋 Copiar</button></div></div>').join('');
+$('histRes').innerHTML=h.map((x,i)=>'<div class="linkrow"><b>'+esc(x.n)+'</b> <span class="mini">'+esc(x.d)+'</span><div class="brow"><button class="btn m" onclick="alert(HISTOR['+i+'].t)">👁️ Ver</button><button class="btn m" onclick="copiarTexto(HISTOR['+i+'].t,this)">📋 Copiar</button></div></div>').join('');
 }
-
 function limpaHist(){if(confirm('Apagar todo o histórico?')){localStorage.setItem('hist2','[]');verHist();}}
 </script>
 </body>
