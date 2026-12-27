@@ -1,10 +1,14 @@
 {
-  "name": "divulgaai",
-  "version": "1.0.0",
-  "scripts": {
-    "start": "node server.js"
+  "dependencies" : {
+    "express" : "^4.19.2"
   },
-  "dependencies": {
-    "express": "^4.19.2"
-  }
+  "engines" : {
+    "node" : ">=18"
+  },
+  "main" : "server.js",
+  "name" : "divulgaai",
+  "scripts" : {
+    "start" : "node server.js"
+  },
+  "version" : "15.0.0"
 }
