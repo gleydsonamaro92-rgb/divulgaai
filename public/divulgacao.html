@@ -50,6 +50,7 @@ textarea{min-height:110px;resize:vertical}
 <button data-v="Pacote" onclick="aba('Pacote')">📦 Turbo</button>
 <button data-v="Atalhos" onclick="aba('Atalhos')">🔗 Atalhos</button>
 <button data-v="Radar" onclick="aba('Radar')">📡 Radar</button>
+<button data-v="Video" onclick="aba('Video')">🎬 Vídeo automático</button>
 <button data-v="Hist" onclick="aba('Hist')">📚 Histórico</button>
 </nav>
 <section class="box on" id="boxNormal">
@@ -96,6 +97,23 @@ textarea{min-height:110px;resize:vertical}
 <div class="mini" style="margin-top:6px">A IA espiona o que o Brasil tá buscando agora e sugere 8 produtos com dica de onde começar!</div>
 <div class="res" id="rRadar" style="display:none"></div>
 <button class="btn g" id="bCopiarRadar" style="display:none" onclick="copiarTexto(document.getElementById('rRadar').innerText,this)">📋 Copiar tudo</button>
+</section>
+<section class="box" id="boxVideo">
+<div class="mini">🎬 Vídeo vertical 1080x1920 (15s) com foto, nome e preço — pronto pro TikTok e pro YouTube Shorts. Preenche igual à aba ✍️ Gerar (ou caça o produto do dia).</div>
+<button class="btn m" id="bCacar" onclick="cacar()">🎯 Caçar produto do dia</button>
+<div id="rCacar" class="res" style="display:none"></div>
+<label>Produto</label><input id="vProduto" placeholder="Ex: Ar Condicionado Split 12000 BTUs Inverter">
+<label>Preço</label><input id="vPreco" placeholder="Ex: 2.199,00 ou 10x de R$ 219,90">
+<label>Loja</label><input id="vLoja" placeholder="Magalu">
+<label>Link de afiliado (o verdadeiro, do painel!)</label><input id="vLink" placeholder="https://..." inputmode="url">
+<label>Foto do produto (URL — opcional, tento achar pelo link)</label><input id="vFoto" placeholder="https://...jpg" inputmode="url">
+<button class="btn g" id="bVideo" onclick="gerarVideo()">🎬 Gerar vídeo</button>
+<div id="rVideo" class="res" style="display:none"></div>
+<video id="vPreview" controls playsinline style="display:none;width:100%;border-radius:12px;margin-top:10px;background:#000"></video>
+<a id="vBaixar" class="btn" style="display:none;text-align:center;text-decoration:none" download="kg-achados.mp4">⬇️ Baixar MP4 (postar no TikTok)</a>
+<button class="btn" id="bYoutube" style="display:none" onclick="postarYoutube()">▶️ Postar no YouTube Shorts</button>
+<div id="rYoutube" class="res" style="display:none"></div>
+<div class="mini" style="margin-top:8px">TikTok é manual por enquanto (a API deles exige aprovação): baixa o MP4 e posta em 30 segundos. YouTube posta sozinho depois de conectar as credenciais no Render (guia GUIA-YOUTUBE.md). Primeiro teste sobe como <b>privado</b> — confere no YouTube Studio e muda pra público quando confiar.</div>
 </section>
 <section class="box" id="boxHist">
 <button class="btn m" onclick="limpaHist()">🗑️ Limpar tudo</button>
@@ -222,6 +240,54 @@ if(!h.length){$('histRes').innerHTML='<div class="mini">Nada aqui ainda — gera
 $('histRes').innerHTML=h.map((x,i)=>'<div class="linkrow"><b>'+esc(x.n)+'</b> <span class="mini">'+esc(x.d)+'</span><div class="brow"><button class="btn m" onclick="alert(HISTOR['+i+'].t)">👁️ Ver</button><button class="btn m" onclick="copiarTexto(HISTOR['+i+'].t,this)">📋 Copiar</button></div></div>').join('');
 }
 function limpaHist(){if(confirm('Apagar todo o histórico?')){localStorage.setItem('hist2','[]');verHist();}}
+
+let VIDEO_ID=null;
+async function cacar(){
+$('bCacar').disabled=true;$('bCacar').textContent='🎯 Caçando...';
+$('rCacar').style.display='block';$('rCacar').className='res';$('rCacar').textContent='Consultando o radar nas categorias que vendem...';
+try{
+const r=await api('/api/cacar',{});
+if(r.ok){
+$('vProduto').value=r.produto||'';$('vPreco').value=r.preco||'';$('vLoja').value=r.loja||'Magalu';
+$('rCacar').textContent='🎯 Produto do dia ('+r.categoria+'): '+r.produto+(r.motivo?' — '+r.motivo:'')+'\n\n⚠️ '+r.aviso;
+}else{$('rCacar').className='res erro';$('rCacar').textContent='❌ '+r.text;}
+}catch(e){$('rCacar').className='res erro';$('rCacar').textContent='❌ Erro: '+e.message;}
+$('bCacar').disabled=false;$('bCacar').textContent='🎯 Caçar produto do dia';
+}
+function dadosVideo(){return {produto:$('vProduto').value.trim(),preco:$('vPreco').value.trim(),loja:$('vLoja').value.trim(),link:$('vLink').value.trim(),foto:$('vFoto').value.trim()};}
+async function gerarVideo(){
+const d=dadosVideo();
+if(!d.produto){alert('Preenche o produto (ou caça o do dia)!');return;}
+$('bVideo').disabled=true;$('bVideo').textContent='🎬 Gerando vídeo... (pode levar ~30s)';
+$('rVideo').style.display='block';$('rVideo').className='res';$('rVideo').textContent='Montando o vídeo vertical...';
+$('vPreview').style.display='none';$('vBaixar').style.display='none';$('bYoutube').style.display='none';$('rYoutube').style.display='none';
+try{
+const r=await api('/api/video/gerar',d);
+if(r.ok){
+VIDEO_ID=r.videoId;
+const bin=atob(r.videoBase64);const bytes=new Uint8Array(bin.length);
+for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+const url=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+$('vPreview').src=url;$('vPreview').style.display='block';
+$('vBaixar').href=url;$('vBaixar').download=r.nomeArquivo||'kg-achados.mp4';$('vBaixar').style.display='block';
+$('bYoutube').style.display='block';
+$('rVideo').textContent='✅ Vídeo pronto ('+Math.round(r.tamanho/1024)+' KB'+(r.temFoto?', com foto do produto':', sem foto — cola a URL da foto pra ficar melhor')+'). Baixa pro TikTok ou posta no YouTube aqui embaixo.';
+salveHist('Vídeo: '+d.produto,'Vídeo gerado em '+new Date().toLocaleString('pt-BR'));
+}else{$('rVideo').className='res erro';$('rVideo').textContent='❌ '+r.text;}
+}catch(e){$('rVideo').className='res erro';$('rVideo').textContent='❌ Erro: '+e.message;}
+$('bVideo').disabled=false;$('bVideo').textContent='🎬 Gerar vídeo';
+}
+async function postarYoutube(){
+if(!VIDEO_ID){alert('Gera o vídeo primeiro!');return;}
+$('bYoutube').disabled=true;$('bYoutube').textContent='▶️ Postando no YouTube...';
+$('rYoutube').style.display='block';$('rYoutube').className='res';$('rYoutube').textContent='Enviando pro YouTube...';
+try{
+const r=await api('/api/video/youtube',{videoId:VIDEO_ID});
+if(r.ok){$('rYoutube').textContent='🎉 Postado no YouTube ('+r.privacidade+')!\n'+r.titulo+'\n'+r.url+(r.atalho?'\n\nAtalho na descrição (cliques contando): '+r.atalho:'')+(r.privacidade==='private'?'\n\nTá privado: abre o YouTube Studio, confere e muda pra público. Pra nascer público, põe YT_PRIVACIDADE=public no Render.':'');}
+else{$('rYoutube').className='res erro';$('rYoutube').textContent='❌ '+r.text;}
+}catch(e){$('rYoutube').className='res erro';$('rYoutube').textContent='❌ Erro: '+e.message;}
+$('bYoutube').disabled=false;$('bYoutube').textContent='▶️ Postar no YouTube Shorts';
+}
 </script>
 </body>
 </html>
