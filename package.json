@@ -1,5 +1,6 @@
 {
   "dependencies" : {
+    "dejavu-fonts-ttf" : "^2.37.3",
     "express" : "^4.19.2"
   },
   "engines" : {
@@ -7,8 +8,11 @@
   },
   "main" : "server.js",
   "name" : "divulgaai",
+  "optionalDependencies" : {
+    "@ffmpeg-installer\/ffmpeg" : "^1.1.0"
+  },
   "scripts" : {
     "start" : "node server.js"
   },
-  "version" : "15.0.0"
+  "version" : "16.0.0"
 }
