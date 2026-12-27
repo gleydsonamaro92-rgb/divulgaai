@@ -1,5 +1,7 @@
-// DivulgaAI v15 — propaganda de afiliado com IA, radar e links rastreados.
-// v15: atalho por canal (grupo/status/instagram/youtube/tiktok/anuncio) —
+// DivulgaAI v16 — propaganda de afiliado com IA, radar, links rastreados,
+// video vertical automatico (ffmpeg) e postagem no YouTube Shorts (Fase 1).
+// v15: atalho por canal — ver abaixo.
+// atalho por canal (grupo/status/instagram/youtube/tiktok/anuncio) —
 // o mesmo produto gera um atalho para cada origem e o placar separa os cliques.
 // v14: rotas /api protegidas por senha (API_TOKEN no Environment).
 // Sem API_TOKEN definido, a API fica bloqueada (a pagina e os /c/:id seguem abertos).
@@ -462,4 +464,387 @@ app.get('/icon.png', (req, res) => {
   res.send(gerarIcone());
 });
 
-app.listen(PORT, () => console.log('DivulgaAI v15 no ar — API ' + (API_TOKEN ? 'protegida por senha' : 'BLOQUEADA (defina API_TOKEN)') + '!'));
+
+// ===== v16 FASE 1: VIDEO AUTOMATICO + YOUTUBE SHORTS =====
+// Video vertical 1080x1920 gerado com ffmpeg (foto + textos animados simples,
+// sem narracao). TikTok: baixar o MP4 e postar na mao (API exige aprovacao).
+// YouTube: upload oficial via YouTube Data API v3 (resumable), OAuth por
+// variaveis de ambiente. Sem credenciais, a rota explica o que falta.
+const fs = require('fs');
+const os = require('os');
+const { spawn, spawnSync } = require('child_process');
+
+let FFMPEG_CACHE = null;
+function acharFfmpeg() {
+  if (FFMPEG_CACHE !== null) return FFMPEG_CACHE;
+  const candidatos = [];
+  if ((process.env.FFMPEG_PATH || '').trim()) candidatos.push(process.env.FFMPEG_PATH.trim());
+  try { candidatos.push(require('@ffmpeg-installer/ffmpeg').path); } catch (e) { }
+  candidatos.push('ffmpeg');
+  for (const c of candidatos) {
+    try {
+      const r = spawnSync(c, ['-version'], { encoding: 'utf8', timeout: 8000 });
+      if (r && r.status === 0) { FFMPEG_CACHE = c; return c; }
+    } catch (e) { }
+  }
+  FFMPEG_CACHE = '';
+  return '';
+}
+function acharFonte() {
+  const candidatos = [];
+  if ((process.env.VIDEO_FONTE || '').trim()) candidatos.push(process.env.VIDEO_FONTE.trim());
+  try {
+    const base = path.dirname(require.resolve('dejavu-fonts-ttf/package.json'));
+    candidatos.push(path.join(base, 'ttf', 'DejaVuSans-Bold.ttf'));
+    candidatos.push(path.join(base, 'ttf', 'DejaVuSans.ttf'));
+  } catch (e) { }
+  candidatos.push('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf');
+  candidatos.push('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf');
+  for (const c of candidatos) { try { if (fs.existsSync(c)) return c; } catch (e) { } }
+  return '';
+}
+function quebrarTexto(texto, maxChars, maxLinhas) {
+  const palavras = String(texto || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const linhas = [];
+  let atual = '';
+  for (const p of palavras) {
+    if ((atual + ' ' + p).trim().length > maxChars && atual) { linhas.push(atual); atual = p; }
+    else atual = (atual + ' ' + p).trim();
+    if (linhas.length >= maxLinhas) break;
+  }
+  if (atual && linhas.length < maxLinhas) linhas.push(atual);
+  return linhas.join('\n');
+}
+function escaparFiltro(p) { return String(p).replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'"); }
+
+const VIDEOS = {}; // id -> {arquivo, produto, preco, loja, link, criado}
+function limparVideosVelhos() {
+  const agora = Date.now();
+  for (const id in VIDEOS) {
+    if (agora - VIDEOS[id].criado > 2 * 60 * 60 * 1000) {
+      try { fs.unlinkSync(VIDEOS[id].arquivo); } catch (e) { }
+      delete VIDEOS[id];
+    }
+  }
+}
+
+async function baixarFoto(urlFoto, destino) {
+  const r = await fetch(urlFoto, { headers: CABECALHOS, redirect: 'follow' });
+  if (!r.ok) throw new Error('foto respondeu ' + r.status);
+  const tipo = String(r.headers.get('content-type') || '');
+  if (tipo && tipo.indexOf('image') === -1) throw new Error('o link da foto nao e imagem (' + tipo + ')');
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length < 1000) throw new Error('foto muito pequena/quebrada');
+  if (buf.length > 12 * 1024 * 1024) throw new Error('foto maior que 12 MB');
+  fs.writeFileSync(destino, buf);
+  return destino;
+}
+
+function rodarFfmpeg(args, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const ff = acharFfmpeg();
+    if (!ff) return reject(new Error('SEM_FFMPEG'));
+    const proc = spawn(ff, args);
+    let erro = '';
+    const relogio = setTimeout(() => { try { proc.kill('SIGKILL'); } catch (e) { } reject(new Error('ffmpeg demorou demais e foi cancelado')); }, timeoutMs || 120000);
+    proc.stderr.on('data', d => { erro += d.toString(); if (erro.length > 8000) erro = erro.slice(-8000); });
+    proc.on('error', e => { clearTimeout(relogio); reject(e); });
+    proc.on('close', codigo => {
+      clearTimeout(relogio);
+      if (codigo === 0) resolve(true);
+      else reject(new Error('ffmpeg falhou (codigo ' + codigo + '): ' + erro.slice(-600)));
+    });
+  });
+}
+
+// Gera o MP4 vertical. Retorna {id, arquivo, tamanho}.
+async function gerarVideoVertical(dados) {
+  const ff = acharFfmpeg();
+  if (!ff) {
+    const e = new Error('ffmpeg nao encontrado neste servidor. No Render, confira se o deploy instalou as dependencias do package.json v16 (@ffmpeg-installer/ffmpeg). Sem ffmpeg nao da pra gerar video.');
+    e.codigo = 'SEM_FFMPEG';
+    throw e;
+  }
+  const fonte = acharFonte();
+  if (!fonte) {
+    const e = new Error('Fonte de texto nao encontrada (pacote dejavu-fonts-ttf). Confira as dependencias do package.json v16 no deploy.');
+    e.codigo = 'SEM_FONTE';
+    throw e;
+  }
+  const produto = String(dados.produto || '').trim();
+  const preco = String(dados.preco || '').trim();
+  const loja = String(dados.loja || 'Magalu').trim();
+  if (!produto) throw new Error('Preencha o produto!');
+  let fotoUrl = String(dados.foto || '').trim();
+  const link = String(dados.link || '').trim();
+  if (!fotoUrl && link) {
+    const pagina = await espiarPagina(link);
+    fotoUrl = acharFotoNoHtml(pagina.html);
+  }
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'divulga-video-'));
+  const fotoArq = path.join(pasta, 'foto.img');
+  let temFoto = false;
+  if (fotoUrl) {
+    try { await baixarFoto(fotoUrl, fotoArq); temFoto = true; } catch (e) { temFoto = false; }
+  }
+  const textos = {
+    marca: 'KG ACHADOS',
+    gancho: 'OFERTA DO DIA',
+    nome: quebrarTexto(produto, 22, 3),
+    preco: preco ? (preco.indexOf('R$') === -1 && /^[0-9]/.test(preco) ? 'R$ ' + preco : preco) : '',
+    loja: loja ? 'na ' + loja : '',
+    chamada: 'Link na descrição\ne nos comentários'
+  };
+  const arqTexto = {};
+  for (const k in textos) {
+    arqTexto[k] = path.join(pasta, 'txt-' + k + '.txt');
+    fs.writeFileSync(arqTexto[k], textos[k], 'utf8');
+  }
+  const F = escaparFiltro(fonte);
+  const T = k => "textfile='" + escaparFiltro(arqTexto[k]) + "'";
+  const DUR = 15;
+  // Fundo roxo da marca + faixas; foto no meio com zoom lento; textos por cena.
+  const filtros = [];
+  filtros.push('[0:v]drawbox=x=0:y=0:w=1080:h=210:color=0x2a1350@1:t=fill,' +
+    'drawbox=x=0:y=1640:w=1080:h=280:color=0x2a1350@1:t=fill[bg]');
+  let ultimo = 'bg';
+  if (temFoto) {
+    filtros.push('[1:v]scale=980:980:force_original_aspect_ratio=decrease,' +
+      'pad=980:980:(ow-iw)/2:(oh-ih)/2:color=white,' +
+      "zoompan=z='min(1+0.0009*on,1.12)':d=" + (DUR * 30) + ":s=980x980:fps=30[foto]");
+    filtros.push('[' + ultimo + '][foto]overlay=(W-w)/2:430[comfoto]');
+    ultimo = 'comfoto';
+  }
+  const dt = (txt, tam, cor, y, extra) =>
+    "drawtext=fontfile='" + F + "':" + T(txt) + ':fontsize=' + tam + ':fontcolor=' + cor +
+    ':x=(w-text_w)/2:y=' + y + ':line_spacing=14:shadowcolor=black@0.55:shadowx=3:shadowy=3' + (extra || '');
+  const cena = (ini, fim) => ":enable='between(t," + ini + ',' + fim + ")'";
+  filtros.push('[' + ultimo + ']' +
+    dt('marca', 74, 'white', 62) + ',' +
+    dt('gancho', 92, '0xffd54f', 250, cena(0, 4)) + ',' +
+    dt('nome', 58, 'white', 1445, cena(0, DUR)) +
+    (textos.preco ? ',' + dt('preco', 104, '0x00e676', 252, ":enable='gte(t,4)'") : '') +
+    (textos.loja ? ',' + dt('loja', 46, '0xc9b8ff', 375, ":enable='gte(t,4)'") : '') +
+    ',' + dt('chamada', 60, 'white', 1700, ":enable='gte(t,10)'") +
+    '[vout]');
+  const saida = path.join(pasta, 'video.mp4');
+  const args = ['-y',
+    '-f', 'lavfi', '-i', 'color=c=0x12002b:s=1080x1920:r=30:d=' + DUR];
+  if (temFoto) args.push('-loop', '1', '-i', fotoArq);
+  args.push('-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100',
+    '-filter_complex', filtros.join(';'),
+    '-map', '[vout]', '-map', (temFoto ? '2:a' : '1:a'),
+    '-t', String(DUR), '-r', '30',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '96k', '-shortest',
+    '-movflags', '+faststart', saida);
+  await rodarFfmpeg(args, 180000);
+  const tamanho = fs.statSync(saida).size;
+  const id = novoId() + novoId();
+  limparVideosVelhos();
+  VIDEOS[id] = { arquivo: saida, pasta, produto, preco, loja, link, criado: Date.now() };
+  return { id, arquivo: saida, tamanho, temFoto };
+}
+
+app.get('/api/video/status', (req, res) => {
+  const faltam = ['YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN']
+    .filter(k => !(process.env[k] || '').trim());
+  res.json({
+    ok: true,
+    ffmpeg: Boolean(acharFfmpeg()),
+    fonte: Boolean(acharFonte()),
+    youtubeConfigurado: faltam.length === 0,
+    youtubeFaltam: faltam,
+    privacidade: privacidadeYoutube()
+  });
+});
+
+app.post('/api/video/gerar', async (req, res) => {
+  try {
+    const v = await gerarVideoVertical(req.body || {});
+    const buf = fs.readFileSync(v.arquivo);
+    res.json({
+      ok: true, videoId: v.id, tamanho: v.tamanho, temFoto: v.temFoto,
+      nomeArquivo: 'kg-achados-' + v.id + '.mp4',
+      videoBase64: buf.toString('base64')
+    });
+  } catch (e) { res.json({ ok: false, text: e.message }); }
+});
+
+// ===== YOUTUBE (API oficial, resumable upload) =====
+function privacidadeYoutube() {
+  const p = String(process.env.YT_PRIVACIDADE || 'private').trim().toLowerCase();
+  return ['private', 'unlisted', 'public'].indexOf(p) !== -1 ? p : 'private';
+}
+function faltamCredenciaisYoutube() {
+  return ['YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN']
+    .filter(k => !(process.env[k] || '').trim());
+}
+async function tokenYoutube() {
+  const corpo = new URLSearchParams({
+    client_id: process.env.YT_CLIENT_ID.trim(),
+    client_secret: process.env.YT_CLIENT_SECRET.trim(),
+    refresh_token: process.env.YT_REFRESH_TOKEN.trim(),
+    grant_type: 'refresh_token'
+  });
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: corpo.toString()
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.access_token) {
+    throw new Error('Google recusou o refresh token (' + r.status + '): ' +
+      ((d && (d.error_description || d.error)) || 'sem detalhe') +
+      '. Confira YT_CLIENT_ID/YT_CLIENT_SECRET/YT_REFRESH_TOKEN no Environment (guia GUIA-YOUTUBE.md).');
+  }
+  return d.access_token;
+}
+function tituloDescricaoYoutube(v, atalho) {
+  const precoTxt = v.preco ? ' por ' + (String(v.preco).indexOf('R$') === -1 && /^[0-9]/.test(v.preco) ? 'R$ ' + v.preco : v.preco) : '';
+  let titulo = (v.produto + precoTxt + ' #Shorts').replace(/\s+/g, ' ').trim();
+  if (titulo.length > 100) titulo = titulo.slice(0, 92).trim() + ' #Shorts';
+  const linhas = [
+    v.produto + precoTxt + (v.loja ? ' na ' + v.loja : '') + '.',
+    ''
+  ];
+  if (atalho) linhas.push('🛒 Link da oferta: ' + atalho, '');
+  linhas.push(
+    '⚠️ Link de afiliado: se voce comprar por ele, a KG Achados pode receber uma comissao, sem custo extra pra voce.',
+    'Preco e disponibilidade podem mudar na loja. Confira antes de finalizar a compra.',
+    '',
+    '#Shorts #ofertas #achados #promocao #kgachados'
+  );
+  return { titulo, descricao: linhas.join('\n') };
+}
+async function postarNoYoutube(v, base) {
+  const faltam = faltamCredenciaisYoutube();
+  if (faltam.length) {
+    throw new Error('YouTube ainda nao conectado: faltam as variaveis ' + faltam.join(', ') +
+      ' no Environment do Render. Segue o GUIA-YOUTUBE.md (projeto no Google Cloud + YouTube Data API v3 + OAuth) e cola os valores la — nunca no codigo nem no chat.');
+  }
+  let atalho = '';
+  if (v.link) {
+    try {
+      const at = await garantirAtalho(v.link, v.produto, base, 'youtube');
+      if (at && at.curto) atalho = at.curto;
+    } catch (e) { }
+  }
+  const { titulo, descricao } = tituloDescricaoYoutube(v, atalho);
+  const token = await tokenYoutube();
+  const bytes = fs.readFileSync(v.arquivo);
+  const meta = {
+    snippet: {
+      title: titulo,
+      description: descricao,
+      tags: ['ofertas', 'achados', 'promocao', 'kgachados', 'shorts'],
+      categoryId: String(process.env.YT_CATEGORIA || '22').trim() || '22',
+      defaultLanguage: 'pt-BR'
+    },
+    status: {
+      privacyStatus: privacidadeYoutube(),
+      selfDeclaredMadeForKids: false
+    }
+  };
+  const inicio = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Bearer ' + token,
+      'Content-Type': 'application/json; charset=UTF-8',
+      'X-Upload-Content-Type': 'video/mp4',
+      'X-Upload-Content-Length': String(bytes.length)
+    },
+    body: JSON.stringify(meta)
+  });
+  if (!inicio.ok) {
+    const d = await inicio.json().catch(() => ({}));
+    throw new Error('YouTube recusou o inicio do upload (' + inicio.status + '): ' +
+      ((d && d.error && d.error.message) || 'sem detalhe') +
+      (inicio.status === 403 ? ' — pode ser quota diaria da API (padrao ~6 uploads/dia) ou API nao ativada no projeto.' : ''));
+  }
+  const urlUpload = inicio.headers.get('location');
+  if (!urlUpload) throw new Error('YouTube nao devolveu a URL de upload.');
+  const envio = await fetch(urlUpload, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(bytes.length) },
+    body: bytes
+  });
+  const d = await envio.json().catch(() => ({}));
+  if (!envio.ok || !d.id) {
+    throw new Error('Falha no envio do video (' + envio.status + '): ' +
+      ((d && d.error && d.error.message) || 'sem detalhe'));
+  }
+  return { youtubeId: d.id, url: 'https://youtu.be/' + d.id, titulo, privacidade: privacidadeYoutube(), atalho };
+}
+
+app.post('/api/video/youtube', async (req, res) => {
+  try {
+    limparVideosVelhos();
+    let v = req.body && req.body.videoId ? VIDEOS[req.body.videoId] : null;
+    if (!v) {
+      const gerado = await gerarVideoVertical(req.body || {});
+      v = VIDEOS[gerado.id];
+    }
+    const r = await postarNoYoutube(v, 'https://' + req.get('host'));
+    res.json({ ok: true, ...r });
+  } catch (e) { res.json({ ok: false, text: e.message }); }
+});
+
+// ===== CACADOR DO DIA (radar IA nas categorias vencedoras) =====
+// Honesto: a Magalu bloqueia leitura automatica das paginas de busca
+// (testado em 2026-12-27: 403/parede de robo), e o link que rende comissao
+// e o de afiliado do painel — entao o cacador sugere O QUE divulgar e o
+// usuario cola o link de afiliado (1 passo manual, de proposito).
+const CATEGORIAS_VENCEDORAS = ['notebook', 'geladeira', 'fogao 5 bocas', 'smartphone', 'ar-condicionado split inverter'];
+app.post('/api/cacar', async (req, res) => {
+  try {
+    const chave = chaveGemini();
+    if (!chave) return res.json({ ok: false, text: 'Chave ausente no Render!' });
+    const categoria = CATEGORIAS_VENCEDORAS.indexOf(String(req.body.categoria || '')) !== -1
+      ? req.body.categoria
+      : CATEGORIAS_VENCEDORAS[new Date().getDate() % CATEGORIAS_VENCEDORAS.length];
+    const tendencias = await pegarTendencias();
+    const pista = tendencias.length ? ' Buscas em alta no Brasil agora: ' + tendencias.slice(0, 10).join(', ') + '.' : '';
+    const pedido = 'Voce e consultor de afiliados no Brasil. Sugira 1 (um) produto concreto da categoria "' + categoria +
+      '" para divulgar hoje na Magalu, pensando em ticket alto e procura forte.' + pista +
+      ' Responda em UMA linha exatamente assim: Nome do produto | preco aproximado em reais | Magalu | motivo curto com menos de 8 palavras. Sem numeracao, sem texto extra.';
+    const r = await pedirIA(chave, pedido);
+    if (!r.ok) return res.json(r);
+    const linha = String(r.text || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+    const p = linha.split('|').map(s => s.trim());
+    res.json({
+      ok: true, categoria,
+      produto: p[0] || linha, preco: p[1] || '', loja: p[2] || 'Magalu', motivo: p[3] || '',
+      aviso: 'Sugestao da IA com preco aproximado — confere o preco real e cola teu link de afiliado do painel antes de gerar o video.'
+    });
+  } catch (e) { res.json({ ok: false, text: 'Erro: ' + e.message }); }
+});
+
+// ===== AGENDAMENTO OPCIONAL (desligado por padrao) =====
+// AUTO_POSTAR_HORA=9 (hora de Fortaleza) + AUTO_PRODUTO_JSON={"produto":...,
+// "preco":...,"loja":"Magalu","link":"https://...","foto":"https://..."}
+// Aviso: Render Free dorme sem acesso e o DivulgaAI fica fora do ping do
+// UptimeRobot (750h/mes do workspace) — se estiver dormindo na hora, nao posta.
+let ULTIMO_AUTO_DIA = '';
+function ligarAgendamento() {
+  const hora = parseInt(process.env.AUTO_POSTAR_HORA || '', 10);
+  if (!isFinite(hora) || hora < 0 || hora > 23) return;
+  console.log('Agendamento automatico ligado para as ' + hora + 'h (Fortaleza), se o servico estiver acordado.');
+  setInterval(async () => {
+    try {
+      const agora = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Fortaleza' }));
+      const dia = agora.toISOString().slice(0, 10);
+      if (agora.getHours() !== hora || ULTIMO_AUTO_DIA === dia) return;
+      ULTIMO_AUTO_DIA = dia;
+      const dados = JSON.parse(process.env.AUTO_PRODUTO_JSON || '{}');
+      if (!dados.produto || !dados.link) { console.log('AUTO: AUTO_PRODUTO_JSON sem produto/link, pulando.'); return; }
+      const gerado = await gerarVideoVertical(dados);
+      const base = (process.env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '') || 'https://divulgaai-5.onrender.com';
+      const r = await postarNoYoutube(VIDEOS[gerado.id], base);
+      console.log('AUTO: postado no YouTube ' + r.url + ' (' + r.privacidade + ')');
+    } catch (e) { console.log('AUTO: falhou — ' + e.message); }
+  }, 10 * 60 * 1000);
+}
+ligarAgendamento();
+
+app.listen(PORT, () => console.log('DivulgaAI v16 no ar — API ' + (API_TOKEN ? 'protegida por senha' : 'BLOQUEADA (defina API_TOKEN)') + '!'));
