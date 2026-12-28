@@ -106,7 +106,12 @@ textarea{min-height:110px;resize:vertical}
 <label>Preço</label><input id="vPreco" placeholder="Ex: 2.199,00 ou 10x de R$ 219,90">
 <label>Loja</label><input id="vLoja" placeholder="Magalu">
 <label>Link de afiliado (o verdadeiro, do painel!)</label><input id="vLink" placeholder="https://..." inputmode="url">
-<label>Foto do produto (URL — opcional, tento achar pelo link)</label><input id="vFoto" placeholder="https://...jpg" inputmode="url">
+<label>📸 Foto do produto — escolhe do celular (recomendado)</label>
+<input type="file" id="vFotoArquivo" accept="image/*" onchange="escolherFoto(this)">
+<div class="mini">Na Magalu: segura o dedo na foto do produto e toca em "Adicionar às Fotos". Depois escolhe aqui — é o jeito que sempre funciona, porque a Magalu bloqueia a foto automática pelo link.</div>
+<img id="vFotoPreview" alt="Foto escolhida" style="display:none;width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin-top:10px;background:#fff">
+<button class="btn m" id="bRemoverFoto" style="display:none" onclick="removerFoto()">🗑️ Remover foto escolhida</button>
+<label>Ou foto do produto por URL (opcional)</label><input id="vFoto" placeholder="https://...jpg" inputmode="url">
 <button class="btn g" id="bVideo" onclick="gerarVideo()">🎬 Gerar vídeo</button>
 <div id="rVideo" class="res" style="display:none"></div>
 <video id="vPreview" controls playsinline style="display:none;width:100%;border-radius:12px;margin-top:10px;background:#000"></video>
@@ -241,7 +246,7 @@ $('histRes').innerHTML=h.map((x,i)=>'<div class="linkrow"><b>'+esc(x.n)+'</b> <s
 }
 function limpaHist(){if(confirm('Apagar todo o histórico?')){localStorage.setItem('hist2','[]');verHist();}}
 
-let VIDEO_ID=null;
+let VIDEO_ID=null;let FOTO_BASE64='';
 async function cacar(){
 $('bCacar').disabled=true;$('bCacar').textContent='🎯 Caçando...';
 $('rCacar').style.display='block';$('rCacar').className='res';$('rCacar').textContent='Consultando o radar nas categorias que vendem...';
@@ -254,7 +259,19 @@ $('rCacar').textContent='🎯 Produto do dia ('+r.categoria+'): '+r.produto+(r.m
 }catch(e){$('rCacar').className='res erro';$('rCacar').textContent='❌ Erro: '+e.message;}
 $('bCacar').disabled=false;$('bCacar').textContent='🎯 Caçar produto do dia';
 }
-function dadosVideo(){return {produto:$('vProduto').value.trim(),preco:$('vPreco').value.trim(),loja:$('vLoja').value.trim(),link:$('vLink').value.trim(),foto:$('vFoto').value.trim()};}
+function dadosVideo(){return {produto:$('vProduto').value.trim(),preco:$('vPreco').value.trim(),loja:$('vLoja').value.trim(),link:$('vLink').value.trim(),foto:$('vFoto').value.trim(),fotoBase64:FOTO_BASE64};}
+function removerFoto(){FOTO_BASE64='';$('vFotoArquivo').value='';$('vFotoPreview').style.display='none';$('bRemoverFoto').style.display='none';}
+async function escolherFoto(input){
+const arq=input.files&&input.files[0];if(!arq)return;
+try{
+const bmp=await createImageBitmap(arq);
+const escala=Math.min(1,1200/Math.max(bmp.width,bmp.height));
+const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bmp.width*escala));cv.height=Math.max(1,Math.round(bmp.height*escala));
+const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(bmp,0,0,cv.width,cv.height);
+FOTO_BASE64=cv.toDataURL('image/jpeg',0.85);
+$('vFotoPreview').src=FOTO_BASE64;$('vFotoPreview').style.display='block';$('bRemoverFoto').style.display='block';
+}catch(e){removerFoto();alert('Não consegui ler essa foto. Tenta um print da tela do produto e escolhe o print aqui.');}
+}
 async function gerarVideo(){
 const d=dadosVideo();
 if(!d.produto){alert('Preenche o produto (ou caça o do dia)!');return;}
@@ -271,7 +288,7 @@ const url=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
 $('vPreview').src=url;$('vPreview').style.display='block';
 $('vBaixar').href=url;$('vBaixar').download=r.nomeArquivo||'kg-achados.mp4';$('vBaixar').style.display='block';
 $('bYoutube').style.display='block';
-$('rVideo').textContent='✅ Vídeo pronto ('+Math.round(r.tamanho/1024)+' KB'+(r.temFoto?', com foto do produto':', sem foto — cola a URL da foto pra ficar melhor')+'). Baixa pro TikTok ou posta no YouTube aqui embaixo.';
+$('rVideo').textContent='✅ Vídeo pronto ('+Math.round(r.tamanho/1024)+' KB'+(r.temFoto?', com foto do produto'+(r.fonteFoto==='celular'?' (do seu celular 📸)':''):', sem foto — escolhe a foto do celular aqui em cima pra ficar melhor')+'). Baixa pro TikTok ou posta no YouTube aqui embaixo.';
 salveHist('Vídeo: '+d.produto,'Vídeo gerado em '+new Date().toLocaleString('pt-BR'));
 }else{$('rVideo').className='res erro';$('rVideo').textContent='❌ '+r.text;}
 }catch(e){$('rVideo').className='res erro';$('rVideo').textContent='❌ Erro: '+e.message;}
