@@ -1,4 +1,4 @@
-// DivulgaAI v16 — propaganda de afiliado com IA, radar, links rastreados,
+// DivulgaAI v16.1 — propaganda de afiliado com IA, radar, links rastreados,
 // video vertical automatico (ffmpeg) e postagem no YouTube Shorts (Fase 1).
 // v15: atalho por canal — ver abaixo.
 // atalho por canal (grupo/status/instagram/youtube/tiktok/anuncio) —
@@ -13,7 +13,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const API_TOKEN = (process.env.API_TOKEN || '').trim();
 
-app.use(express.json());
+app.use(express.json({ limit: '12mb' })); // v16.1: foto enviada do celular (base64)
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/', (req, res) => { res.sendFile(path.join(__dirname, 'public', 'divulgacao.html')); });
 
@@ -540,6 +540,23 @@ async function baixarFoto(urlFoto, destino) {
   return destino;
 }
 
+// v16.1: foto enviada direto do celular (data URL base64). A Magalu bloqueia
+// a leitura automatica da foto pelo link, entao o caminho confiavel e o
+// Gleydson escolher a foto salva no aparelho. Valida tipo e tamanho de verdade.
+function salvarFotoEnviada(dataUrl, destino) {
+  const m = String(dataUrl || '').match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m) throw new Error('A foto enviada nao veio num formato aceito (JPG, PNG ou WebP). Tenta outra foto ou um print da tela do produto.');
+  const buf = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
+  if (buf.length < 1000) throw new Error('A foto enviada veio muito pequena/quebrada. Escolhe outra foto do produto.');
+  if (buf.length > 8 * 1024 * 1024) throw new Error('A foto enviada passou de 8 MB. Escolhe uma foto menor ou um print.');
+  const ehJpeg = buf[0] === 0xff && buf[1] === 0xd8;
+  const ehPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const ehWebp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+  if (!ehJpeg && !ehPng && !ehWebp) throw new Error('O arquivo enviado nao parece ser uma foto JPG, PNG ou WebP de verdade.');
+  fs.writeFileSync(destino, buf);
+  return destino;
+}
+
 function rodarFfmpeg(args, timeoutMs) {
   return new Promise((resolve, reject) => {
     const ff = acharFfmpeg();
@@ -575,17 +592,28 @@ async function gerarVideoVertical(dados) {
   const preco = String(dados.preco || '').trim();
   const loja = String(dados.loja || 'Magalu').trim();
   if (!produto) throw new Error('Preencha o produto!');
+  const fotoEnviada = String(dados.fotoBase64 || '').trim();
   let fotoUrl = String(dados.foto || '').trim();
   const link = String(dados.link || '').trim();
-  if (!fotoUrl && link) {
-    const pagina = await espiarPagina(link);
-    fotoUrl = acharFotoNoHtml(pagina.html);
-  }
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'divulga-video-'));
   const fotoArq = path.join(pasta, 'foto.img');
   let temFoto = false;
-  if (fotoUrl) {
-    try { await baixarFoto(fotoUrl, fotoArq); temFoto = true; } catch (e) { temFoto = false; }
+  let fonteFoto = 'nenhuma';
+  if (fotoEnviada) {
+    // Foto do celular tem prioridade e, se vier quebrada, avisa em vez de
+    // gerar video sem foto em silencio (foi o problema da v16).
+    salvarFotoEnviada(fotoEnviada, fotoArq);
+    temFoto = true; fonteFoto = 'celular';
+  } else {
+    if (!fotoUrl && link) {
+      const pagina = await espiarPagina(link);
+      fotoUrl = acharFotoNoHtml(pagina.html);
+      if (fotoUrl) fonteFoto = 'link';
+    } else if (fotoUrl) fonteFoto = 'url';
+    if (fotoUrl) {
+      try { await baixarFoto(fotoUrl, fotoArq); temFoto = true; }
+      catch (e) { temFoto = false; fonteFoto = 'nenhuma'; }
+    }
   }
   const textos = {
     marca: 'KG ACHADOS',
@@ -643,7 +671,7 @@ async function gerarVideoVertical(dados) {
   const id = novoId() + novoId();
   limparVideosVelhos();
   VIDEOS[id] = { arquivo: saida, pasta, produto, preco, loja, link, criado: Date.now() };
-  return { id, arquivo: saida, tamanho, temFoto };
+  return { id, arquivo: saida, tamanho, temFoto, fonteFoto };
 }
 
 app.get('/api/video/status', (req, res) => {
@@ -664,7 +692,7 @@ app.post('/api/video/gerar', async (req, res) => {
     const v = await gerarVideoVertical(req.body || {});
     const buf = fs.readFileSync(v.arquivo);
     res.json({
-      ok: true, videoId: v.id, tamanho: v.tamanho, temFoto: v.temFoto,
+      ok: true, videoId: v.id, tamanho: v.tamanho, temFoto: v.temFoto, fonteFoto: v.fonteFoto,
       nomeArquivo: 'kg-achados-' + v.id + '.mp4',
       videoBase64: buf.toString('base64')
     });
@@ -847,4 +875,4 @@ function ligarAgendamento() {
 }
 ligarAgendamento();
 
-app.listen(PORT, () => console.log('DivulgaAI v16 no ar — API ' + (API_TOKEN ? 'protegida por senha' : 'BLOQUEADA (defina API_TOKEN)') + '!'));
+app.listen(PORT, () => console.log('DivulgaAI v16.1 no ar — API ' + (API_TOKEN ? 'protegida por senha' : 'BLOQUEADA (defina API_TOKEN)') + '!'));
